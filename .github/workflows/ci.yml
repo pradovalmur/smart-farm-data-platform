@@ -282,6 +282,21 @@ jobs:
               engine.dispose()
           '
 
+      - name: Validate database migration revision
+        run: |
+          docker compose run --rm migrations \
+            python -m alembic current --check-heads
+
+      - name: Validate database schema drift
+        run: |
+          docker compose run --rm migrations \
+            python -m alembic check
+
+      - name: Validate database integrity constraints
+        run: |
+          docker compose exec -T api python - \
+            < scripts/validate_database.py
+
       - name: Validate runtime security
         run: |
           docker compose exec -T api python -c '
