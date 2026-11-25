@@ -12,6 +12,8 @@ from pydantic import (
     field_validator,
 )
 
+from smart_farm.schemas.sensor import SensorUnit
+
 
 class MeasurementCreate(BaseModel):
     """Validate incoming sensor measurements."""
@@ -48,3 +50,9 @@ class MeasurementResponse(BaseModel):
     measured_at: AwareDatetime
     value: float
     ingested_at: AwareDatetime
+
+
+class MeasurementDetailResponse(MeasurementResponse):
+    """Represent a measurement with its sensor unit."""
+
+    unit: SensorUnit
