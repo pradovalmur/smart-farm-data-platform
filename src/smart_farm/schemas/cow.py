@@ -6,6 +6,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from smart_farm.schemas.measurement import MeasurementDetailResponse
+
 
 class CowCreate(BaseModel):
     """Validate incoming cow registration data."""
@@ -36,3 +38,9 @@ class CowResponse(BaseModel):
     id: UUID
     name: str
     birthdate: date
+
+
+class CowDetailResponse(CowResponse):
+    """Represent a cow with its latest sensor measurement."""
+
+    latest_measurement: MeasurementDetailResponse | None = None

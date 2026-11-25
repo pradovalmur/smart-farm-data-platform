@@ -14,6 +14,7 @@ from smart_farm.repositories import (
     MeasurementRepository,
 )
 from smart_farm.schemas import CowCreate
+from smart_farm.services.results import RegistrationResult
 
 
 class CowService:
@@ -26,12 +27,22 @@ class CowService:
 
     def register(self, cow_id: UUID, data: CowCreate) -> Cow:
         """Register a cow using idempotent semantics."""
+        return self.register_with_result(cow_id, data).entity
+
+    def register_with_result(
+        self,
+        cow_id: UUID,
+        data: CowCreate,
+    ) -> RegistrationResult[Cow]:
+        """Register a cow and report whether it was created."""
         try:
             cow = self.repository.create_if_absent(
                 cow_id=cow_id,
                 name=data.name,
                 birthdate=data.birthdate,
             )
+
+            created = cow is not None
 
             if cow is None:
                 cow = self.get_by_id(cow_id)
@@ -43,7 +54,7 @@ class CowService:
 
             self.session.commit()
 
-            return cow
+            return RegistrationResult(entity=cow, created=created)
 
         except Exception:
             self.session.rollback()
