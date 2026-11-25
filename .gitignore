@@ -36,3 +36,6 @@ data/*
 # Logs
 *.log
 logs/
+
+# Local assignment data
+/cow_data/
