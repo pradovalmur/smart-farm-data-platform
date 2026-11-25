@@ -297,6 +297,10 @@ jobs:
           docker compose exec -T api python - \
             < scripts/validate_database.py
 
+      - name: Validate application services
+        run: |
+          docker compose exec -T api python - < scripts/validate_services.py
+
       - name: Validate runtime security
         run: |
           docker compose exec -T api python -c '
