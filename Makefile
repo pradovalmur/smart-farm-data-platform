@@ -26,7 +26,7 @@ format-check:
 	uv run --locked --all-extras ruff format --check .
 
 type-check:
-	uv run --locked --all-extras mypy src/ tests/
+	uv run --locked --all-extras mypy src/ tests/ migrations/ scripts/
 
 test:
 	uv run --locked --all-extras pytest

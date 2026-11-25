@@ -25,6 +25,31 @@ services:
     networks:
       - smart-farm-network
 
+  migrations:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: migrations
+      args:
+        PYTHON_BUILDER_IMAGE: ${PYTHON_BUILDER_IMAGE:-python:3.12-slim-trixie}
+        PYTHON_RUNTIME_IMAGE: ${PYTHON_RUNTIME_IMAGE:-python:3.12-slim-trixie}
+    restart: "no"
+    user: "65532:65532"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - smart-farm-network
+
   api:
     build:
       context: .
@@ -58,6 +83,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migrations:
+        condition: service_completed_successfully
 
     healthcheck:
       test:

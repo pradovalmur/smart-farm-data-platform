@@ -73,6 +73,12 @@ FROM runtime AS migrations
 
 COPY --from=migrations-builder /app/.venv /app/.venv
 
+COPY alembic.ini /app/alembic.ini
+
+COPY migrations/ /app/migrations/
+
+CMD ["python", "-m", "alembic", "upgrade", "head"]
+
 
 # API runtime
 FROM runtime AS api
