@@ -1,0 +1,327 @@
+name: Continuous Integration
+
+on:
+  pull_request:
+    branches:
+      - main
+
+  push:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_VERSION: "0.9.27"
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  quality:
+    name: Code Quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up UV
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+
+      - name: Install Python
+        run: uv python install ${{ env.PYTHON_VERSION }}
+
+      - name: Validate dependency lock
+        run: uv lock --check
+
+      - name: Install dependencies
+        run: uv sync --locked --all-extras
+
+      - name: Ruff lint
+        run: make lint
+
+      - name: Ruff format
+        run: make format-check
+
+      - name: Mypy type checking
+        run: make type-check
+
+  tests:
+    name: Automated Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up UV
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+
+      - name: Install Python
+        run: uv python install ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: uv sync --locked --all-extras
+
+      - name: Run tests
+        run: |
+          mkdir -p reports
+
+          uv run --locked --all-extras pytest \
+            --cov=smart_farm \
+            --cov-report=term-missing \
+            --cov-report=xml:reports/coverage.xml \
+            --junitxml=reports/pytest.xml
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: test-reports
+          path: reports/
+          retention-days: 7
+
+  containers:
+    name: Container (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    needs:
+      - quality
+      - tests
+
+    timeout-minutes: 20
+
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - api
+          - simulator
+          - migrations
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Build container
+        run: |
+          docker build \
+            --target "${{ matrix.target }}" \
+            --tag "smart-farm-${{ matrix.target }}:ci" \
+            .
+
+      - name: Inspect container
+        run: |
+          docker image ls "smart-farm-${{ matrix.target }}"
+
+          docker image inspect \
+            "smart-farm-${{ matrix.target }}:ci" \
+            --format 'User={{.Config.User}}'
+
+      - name: Validate non-root execution
+        run: |
+          docker run --rm \
+            "smart-farm-${{ matrix.target }}:ci" \
+            python -c 'import os; assert os.getuid() == 65532'
+
+      - name: Validate API dependencies
+        if: matrix.target == 'api'
+        run: |
+          docker run --rm smart-farm-api:ci python -c '
+          import fastapi
+          import uvicorn
+          import sqlalchemy
+          import psycopg
+          import jinja2
+          from importlib.util import find_spec
+
+          for package in ["pyarrow", "alembic", "httpx", "pytest"]:
+              assert find_spec(package) is None, package
+          '
+
+      - name: Validate simulator dependencies
+        if: matrix.target == 'simulator'
+        run: |
+          docker run --rm smart-farm-simulator:ci python -c '
+          import pyarrow.parquet
+          import httpx
+          import pydantic_settings
+          from importlib.util import find_spec
+
+          for package in ["fastapi", "sqlalchemy", "psycopg", "alembic"]:
+              assert find_spec(package) is None, package
+          '
+
+      - name: Validate migrations dependencies
+        if: matrix.target == 'migrations'
+        run: |
+          docker run --rm smart-farm-migrations:ci python -c '
+          import alembic
+          import sqlalchemy
+          import psycopg
+          from importlib.util import find_spec
+
+          for package in ["fastapi", "pyarrow", "httpx", "uvicorn"]:
+              assert find_spec(package) is None, package
+          '
+
+      - name: Create security reports directory
+        run: mkdir -p reports
+
+      - name: Trivy vulnerability report
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: smart-farm-${{ matrix.target }}:ci
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          format: json
+          output: reports/vulnerabilities.json
+          exit-code: "0"
+          ignore-unfixed: false
+
+      - name: Generate CycloneDX SBOM
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: smart-farm-${{ matrix.target }}:ci
+          format: cyclonedx
+          output: reports/sbom.cdx.json
+          exit-code: "0"
+          skip-setup-trivy: true
+
+      - name: Upload security reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: security-${{ matrix.target }}
+          path: reports/
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Enforce vulnerability policy
+        run: |
+          jq -e '
+            [
+              .Results[]?.Vulnerabilities[]?
+              | select(.Severity == "CRITICAL")
+            ] | length == 0
+          ' reports/vulnerabilities.json
+
+  integration:
+    name: Infrastructure Integration
+    runs-on: ubuntu-latest
+    needs:
+      - quality
+      - tests
+
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Configure environment
+        run: cp .env.example .env
+
+      - name: Validate Docker Compose
+        run: docker compose config --quiet
+
+      - name: Start infrastructure
+        run: docker compose up -d --build --wait --wait-timeout 120
+
+      - name: Validate API health
+        run: |
+          curl --fail --silent --show-error \
+            http://127.0.0.1:8000/health/live
+
+      - name: Validate PostgreSQL connectivity
+        run: |
+          docker compose exec -T api python -c '
+          import os
+          import psycopg
+
+          with psycopg.connect(
+              host=os.environ["POSTGRES_HOST"],
+              port=os.environ["POSTGRES_PORT"],
+              dbname=os.environ["POSTGRES_DB"],
+              user=os.environ["POSTGRES_USER"],
+              password=os.environ["POSTGRES_PASSWORD"],
+          ) as conn:
+              assert conn.execute("SELECT 1").fetchone() == (1,)
+              print("PostgreSQL connectivity validated")
+          '
+
+      - name: Validate runtime security
+        run: |
+          docker compose exec -T api python -c '
+          import os
+          import errno
+          from pathlib import Path
+
+          assert os.getuid() == 65532
+          assert os.getgid() == 65532
+
+          status = dict(
+              line.split(":", 1)
+              for line in Path("/proc/self/status").read_text().splitlines()
+              if ":" in line
+          )
+
+          assert int(status["CapEff"].strip(), 16) == 0
+          assert int(status["CapBnd"].strip(), 16) == 0
+          assert status["NoNewPrivs"].strip() == "1"
+
+          try:
+              Path("/app/security-test.txt").write_text("test")
+          except OSError as exc:
+              assert exc.errno == errno.EROFS
+          else:
+              raise RuntimeError("Root filesystem is writable")
+
+          tmp = Path("/tmp/security-test.txt")
+          tmp.write_text("test")
+          tmp.unlink()
+
+          print("Runtime security validated")
+          '
+
+      - name: Collect infrastructure logs
+        if: always()
+        run: |
+          mkdir -p reports
+          docker compose logs --no-color > reports/compose.log
+          docker compose ps -a > reports/compose-status.txt
+
+      - name: Upload infrastructure reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: infrastructure-reports
+          path: reports/
+          retention-days: 7
+
+      - name: Stop infrastructure
+        if: always()
+        run: docker compose down -v --remove-orphans
