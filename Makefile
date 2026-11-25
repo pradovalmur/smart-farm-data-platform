@@ -14,30 +14,30 @@ help:
 	@echo "  make check             Run all quality checks"
 
 install:
-	uv sync --locked
+	uv sync --locked --all-extras
 
 lint:
-	uv run --locked ruff check .
+	uv run --locked --all-extras ruff check .
 
 format:
-	uv run --locked ruff format .
+	uv run --locked --all-extras ruff format .
 
 format-check:
-	uv run --locked ruff format --check .
+	uv run --locked --all-extras ruff format --check .
 
 type-check:
-	uv run --locked mypy src/ tests/
+	uv run --locked --all-extras mypy src/ tests/
 
 test:
-	uv run --locked pytest
+	uv run --locked --all-extras pytest
 
 test-unit:
-	uv run --locked pytest -m unit
+	uv run --locked --all-extras pytest -m unit
 
 test-integration:
-	uv run --locked pytest -m integration
+	uv run --locked --all-extras pytest -m integration
 
 coverage:
-	uv run --locked pytest --cov=smart_farm --cov-report=term-missing --cov-report=html
+	uv run --locked --all-extras pytest --cov=smart_farm --cov-report=term-missing --cov-report=html
 
 check: lint format-check type-check test

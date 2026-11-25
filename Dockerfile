@@ -1,6 +1,12 @@
-FROM python:3.12-slim-bookworm AS builder
+ARG PYTHON_BUILDER_IMAGE=python:3.12-slim-trixie
+ARG PYTHON_RUNTIME_IMAGE=python:3.12-slim-trixie
 
-COPY --from=ghcr.io/astral-sh/uv:0.9.27 /uv /uvx /bin/
+# Shared build environment
+FROM ${PYTHON_BUILDER_IMAGE} AS builder
+
+USER 0
+
+COPY --from=ghcr.io/astral-sh/uv:0.9.27 /uv /usr/local/bin/uv
 
 WORKDIR /app
 
@@ -10,28 +16,69 @@ ENV UV_COMPILE_BYTECODE=1 \
 
 COPY pyproject.toml uv.lock README.md ./
 
-RUN uv sync --locked --no-dev --no-install-project
+
+# API dependencies
+FROM builder AS api-builder
+
+RUN uv sync --locked --no-dev --extra api --no-install-project
 
 COPY src/ ./src/
 
-RUN uv sync --locked --no-dev --no-editable
+RUN uv sync --locked --no-dev --extra api --no-editable
 
 
-FROM python:3.12-slim-bookworm AS runtime
+# Simulator dependencies
+FROM builder AS simulator-builder
+
+RUN uv sync --locked --no-dev --extra simulator --no-install-project
+
+COPY src/ ./src/
+
+RUN uv sync --locked --no-dev --extra simulator --no-editable
+
+
+# Migration dependencies
+FROM builder AS migrations-builder
+
+RUN uv sync --locked --no-dev --extra migrations --no-install-project
+
+COPY src/ ./src/
+
+RUN uv sync --locked --no-dev --extra migrations --no-editable
+
+
+# Shared runtime
+FROM ${PYTHON_RUNTIME_IMAGE} AS runtime
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    PATH="/app/.venv/bin:$PATH"
+    PATH="/app/.venv/bin:$PATH" \
+    HOME="/tmp"
 
 WORKDIR /app
 
-RUN groupadd --system app \
-    && useradd --system --gid app --create-home app
+USER 65532:65532
 
-COPY --from=builder /app/.venv /app/.venv
+CMD ["python"]
 
-USER app
+
+# Simulator runtime
+FROM runtime AS simulator
+
+COPY --from=simulator-builder /app/.venv /app/.venv
+
+
+# Migrations runtime
+FROM runtime AS migrations
+
+COPY --from=migrations-builder /app/.venv /app/.venv
+
+
+# API runtime
+FROM runtime AS api
+
+COPY --from=api-builder /app/.venv /app/.venv
 
 EXPOSE 8000
 
-CMD ["uvicorn", "smart_farm.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["python", "-m", "uvicorn", "smart_farm.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
