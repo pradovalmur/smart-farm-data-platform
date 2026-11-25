@@ -256,21 +256,30 @@ jobs:
           curl --fail --silent --show-error \
             http://127.0.0.1:8000/health/live
 
-      - name: Validate PostgreSQL connectivity
+      - name: Validate SQLAlchemy connectivity
         run: |
           docker compose exec -T api python -c '
-          import os
-          import psycopg
+          from sqlalchemy import text
+          from sqlalchemy.pool import QueuePool
+          from smart_farm.database.engine import get_engine
+          from smart_farm.database.session import get_session_factory
 
-          with psycopg.connect(
-              host=os.environ["POSTGRES_HOST"],
-              port=os.environ["POSTGRES_PORT"],
-              dbname=os.environ["POSTGRES_DB"],
-              user=os.environ["POSTGRES_USER"],
-              password=os.environ["POSTGRES_PASSWORD"],
-          ) as conn:
-              assert conn.execute("SELECT 1").fetchone() == (1,)
-              print("PostgreSQL connectivity validated")
+          engine = get_engine()
+
+          try:
+              assert isinstance(engine.pool, QueuePool)
+
+              with get_session_factory()() as session:
+                  result = session.execute(text("SELECT 1")).scalar_one()
+                  assert result == 1
+                  assert engine.pool.checkedout() == 1
+
+              assert engine.pool.checkedout() == 0
+
+              print("[OK] SQLAlchemy connectivity")
+              print("[OK] Connection returned to pool")
+          finally:
+              engine.dispose()
           '
 
       - name: Validate runtime security
