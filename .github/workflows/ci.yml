@@ -137,7 +137,7 @@ jobs:
         run: uv run --locked ruff format --check .
 
       - name: Mypy type checking
-        run: uv run --locked mypy src/ tests/
+        run: uv run --locked mypy src/ tests/ integration_tests/
 
       - name: Validate dependency isolation
         run: |
@@ -165,6 +165,8 @@ jobs:
 
           uv run --locked pytest \
             --cov=smart_farm_simulator \
+            --cov-branch \
+            --cov-fail-under=100 \
             --cov-report=term-missing \
             --cov-report=xml:reports/coverage.xml \
             --junitxml=reports/pytest.xml
@@ -297,6 +299,7 @@ jobs:
     needs:
       - quality
       - tests
+      - simulator
 
     timeout-minutes: 15
 
@@ -389,6 +392,20 @@ jobs:
 
       - name: Validate application readiness and database recovery
         run: bash scripts/validate_readiness.sh
+
+      - name: Install simulator dependencies
+        working-directory: simulator
+        run: uv sync --locked
+
+      - name: Run simulator integration tests
+        working-directory: simulator
+        run: |
+          mkdir -p ../reports
+
+          uv run --locked pytest integration_tests/ \
+            --no-cov \
+            -v \
+            --junitxml=../reports/simulator-integration.xml
 
       - name: Validate runtime security
         run: |

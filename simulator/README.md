@@ -160,3 +160,22 @@ JSON export and standardized process exit codes.
 Running without --limit processes the complete dataset.
 
 See [Simulator CLI](../docs/simulator-cli.md).
+
+## Integration Tests
+
+The simulator includes end-to-end integration tests
+against the real Smart Farm API and PostgreSQL.
+
+Synthetic Parquet datasets are generated dynamically,
+using isolated identifiers and automatic cleanup.
+
+From the repository root:
+
+    make simulator-check
+    make simulator-coverage
+    make simulator-integration
+
+Integration tests are also executed automatically
+by the GitHub Actions infrastructure integration job.
+
+See [Simulator Integration Tests](../docs/simulator-integration-tests.md).
