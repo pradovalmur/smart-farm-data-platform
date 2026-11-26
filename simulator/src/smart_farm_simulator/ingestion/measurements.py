@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+from collections.abc import Callable
 from contextlib import closing
 from functools import partial
 from itertools import islice
@@ -146,6 +147,7 @@ class MeasurementIngestionService:
         self,
         queue: asyncio.Queue[DatasetRecord | None],
         result: MeasurementIngestionResult,
+        progress: Callable[[int], None] | None,
     ) -> None:
         """Consume and submit measurements from the queue."""
         while True:
@@ -157,6 +159,9 @@ class MeasurementIngestionService:
 
                 await self._process_record(record, result)
 
+                if progress is not None:
+                    progress(result.accounted_for)
+
             finally:
                 queue.task_done()
 
@@ -164,6 +169,7 @@ class MeasurementIngestionService:
         self,
         *,
         limit: int | None = None,
+        progress: Callable[[int], None] | None = None,
     ) -> MeasurementIngestionResult:
         """Ingest measurements with bounded concurrency."""
         if limit is not None and limit < 0:
@@ -184,7 +190,7 @@ class MeasurementIngestionService:
 
         async with asyncio.TaskGroup() as task_group:
             for _ in range(self._concurrency):
-                task_group.create_task(self._worker(queue, result))
+                task_group.create_task(self._worker(queue, result, progress))
 
             task_group.create_task(self._produce(queue, limit))
 

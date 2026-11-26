@@ -120,3 +120,17 @@ Business rejections are tracked separately from
 operational failures.
 
 See [Concurrent Measurement Ingestion](../docs/concurrent-measurement-ingestion.md).
+
+## Ingestion Metrics and Reporting
+
+The simulator provides structured execution metrics,
+periodic progress reporting and consolidated reports.
+
+Reports include execution duration, throughput,
+accepted and rejected records, operational failures,
+HTTP attempts and retry statistics.
+
+Execution reports can be displayed in the terminal
+or exported as structured JSON.
+
+See [Ingestion Metrics and Reporting](../docs/ingestion-metrics-reporting.md).

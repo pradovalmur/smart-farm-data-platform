@@ -817,3 +817,50 @@ async def test_ingestion_cancellation(
     assert active == 0
     assert task.cancelled()
     assert client.is_closed
+
+
+@pytest.mark.unit
+async def test_ingestion_progress_callback(
+    settings: SimulatorSettings,
+    reader: ParquetDatasetReader,
+    executor: RetryExecutor,
+    tmp_path: Path,
+) -> None:
+    write_measurements(
+        tmp_path,
+        [450.5, None, -10.0, 0.0, float("inf")],
+    )
+
+    progress: list[int] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        payload = json.loads(request.content)
+        value = payload["value"]
+
+        if value is None or value <= 0:
+            return httpx.Response(422)
+
+        return httpx.Response(201)
+
+    async with SmartFarmClient(
+        settings,
+        transport=httpx.MockTransport(handler),
+    ) as client:
+        service = MeasurementIngestionService(
+            reader,
+            client,
+            executor,
+            concurrency=2,
+        )
+
+        result = await service.ingest(
+            progress=progress.append,
+        )
+
+    assert progress == [1, 2, 3, 4, 5]
+    assert result.total == 5
+    assert result.accepted == 1
+    assert result.rejected == 3
+    assert result.serialization_errors == 1
+    assert result.accounted_for == 5
+    assert not result.is_successful
