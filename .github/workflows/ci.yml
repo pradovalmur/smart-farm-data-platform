@@ -99,6 +99,84 @@ jobs:
           path: reports/
           retention-days: 7
 
+  simulator:
+    name: Simulator Quality and Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    defaults:
+      run:
+        working-directory: simulator
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up UV
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: simulator/uv.lock
+
+      - name: Install Python
+        run: uv python install ${{ env.PYTHON_VERSION }}
+
+      - name: Validate dependency lock
+        run: uv lock --check
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Ruff lint
+        run: uv run --locked ruff check .
+
+      - name: Ruff format
+        run: uv run --locked ruff format --check .
+
+      - name: Mypy type checking
+        run: uv run --locked mypy src/ tests/
+
+      - name: Validate dependency isolation
+        run: |
+          uv run --locked python - <<'PYTHON'
+          import pyarrow.parquet
+          import httpx
+          import pydantic_settings
+          from importlib.util import find_spec
+
+          for package in [
+              "fastapi",
+              "sqlalchemy",
+              "psycopg",
+              "alembic",
+              "smart_farm",
+          ]:
+              assert find_spec(package) is None, package
+
+          print("[OK] Simulator dependency isolation validated")
+          PYTHON
+
+      - name: Run simulator tests
+        run: |
+          mkdir -p reports
+
+          uv run --locked pytest \
+            --cov=smart_farm_simulator \
+            --cov-report=term-missing \
+            --cov-report=xml:reports/coverage.xml \
+            --junitxml=reports/pytest.xml
+
+      - name: Upload simulator test reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: simulator-test-reports
+          path: simulator/reports/
+          retention-days: 7
+
   containers:
     name: Container (${{ matrix.target }})
     runs-on: ubuntu-latest
@@ -113,7 +191,6 @@ jobs:
       matrix:
         target:
           - api
-          - simulator
           - migrations
 
     steps:
@@ -155,19 +232,6 @@ jobs:
           from importlib.util import find_spec
 
           for package in ["pyarrow", "alembic", "httpx", "pytest"]:
-              assert find_spec(package) is None, package
-          '
-
-      - name: Validate simulator dependencies
-        if: matrix.target == 'simulator'
-        run: |
-          docker run --rm smart-farm-simulator:ci python -c '
-          import pyarrow.parquet
-          import httpx
-          import pydantic_settings
-          from importlib.util import find_spec
-
-          for package in ["fastapi", "sqlalchemy", "psycopg", "alembic"]:
               assert find_spec(package) is None, package
           '
 

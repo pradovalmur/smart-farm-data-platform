@@ -1,10 +1,9 @@
 """Centralized application configuration."""
 
 from functools import lru_cache
-from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, HttpUrl, SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -59,14 +58,6 @@ class DatabaseSettings(BaseConfiguration):
     db_connect_timeout: int = Field(default=5, ge=1)
 
 
-class SimulatorSettings(BaseConfiguration):
-    """Sensor data simulator configuration."""
-
-    api_base_url: HttpUrl = HttpUrl("http://api:8000")
-    data_dir: Path = Path("/data")
-    ingestion_concurrency: int = Field(default=20, ge=1, le=1000)
-
-
 @lru_cache(maxsize=1)
 def get_application_settings() -> ApplicationSettings:
     """Return cached application settings."""
@@ -77,9 +68,3 @@ def get_application_settings() -> ApplicationSettings:
 def get_database_settings() -> DatabaseSettings:
     """Return cached database settings."""
     return DatabaseSettings.model_validate({})
-
-
-@lru_cache(maxsize=1)
-def get_simulator_settings() -> SimulatorSettings:
-    """Return cached simulator settings."""
-    return SimulatorSettings()

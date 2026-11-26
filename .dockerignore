@@ -25,3 +25,5 @@ data
 logs
 *.log
 tests
+
+simulator/

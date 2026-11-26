@@ -19,3 +19,20 @@ validating, storing and reporting cattle sensor measurements.
 ## Project Status
 
 Under development.
+
+## Standalone Sensor Simulator
+
+The sensor simulator is an independent Python project
+located in `simulator/`.
+
+Install and validate its environment:
+
+    make simulator-install
+    make simulator-check
+    make simulator-coverage
+
+The simulator communicates with Smart Farm exclusively
+through its HTTP API and does not require database access.
+
+See [Simulator Architecture](docs/simulator-architecture.md)
+and [Simulator README](simulator/README.md).

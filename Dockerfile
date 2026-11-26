@@ -27,16 +27,6 @@ COPY src/ ./src/
 RUN uv sync --locked --no-dev --extra api --no-editable
 
 
-# Simulator dependencies
-FROM builder AS simulator-builder
-
-RUN uv sync --locked --no-dev --extra simulator --no-install-project
-
-COPY src/ ./src/
-
-RUN uv sync --locked --no-dev --extra simulator --no-editable
-
-
 # Migration dependencies
 FROM builder AS migrations-builder
 
@@ -60,12 +50,6 @@ WORKDIR /app
 USER 65532:65532
 
 CMD ["python"]
-
-
-# Simulator runtime
-FROM runtime AS simulator
-
-COPY --from=simulator-builder /app/.venv /app/.venv
 
 
 # Migrations runtime

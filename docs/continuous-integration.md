@@ -19,7 +19,6 @@ infrastructure integration.
 | Code Quality | UV lock validation, Ruff and Mypy |
 | Automated Tests | Pytest, coverage and test reports |
 | Container API | Build, dependency isolation and security |
-| Container Simulator | Build, dependency isolation and security |
 | Container Migrations | Build, dependency isolation and security |
 | Infrastructure Integration | Docker Compose and runtime validation |
 
@@ -81,7 +80,6 @@ Artifacts are retained for seven days.
 |---|---|
 | test-reports | Pytest JUnit and coverage XML |
 | security-api | Vulnerability report and SBOM |
-| security-simulator | Vulnerability report and SBOM |
 | security-migrations | Vulnerability report and SBOM |
 | infrastructure-reports | Docker Compose logs and status |
 
@@ -123,3 +121,17 @@ before merging pull requests.
 - Automated deployment workflows
 - Required status checks and branch protection
 
+
+## Standalone Simulator CI
+
+The Simulator Quality and Tests job independently validates
+the simulator project located in `simulator/`.
+
+It executes dependency isolation checks, Ruff, Mypy,
+unit tests and coverage reporting.
+
+The `simulator-test-reports` artifact contains the JUnit
+and coverage reports.
+
+Container builds and security scans apply only to the API
+and migrations images.
