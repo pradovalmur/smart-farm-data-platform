@@ -41,3 +41,8 @@ coverage:
 	uv run --locked --all-extras pytest --cov=smart_farm --cov-report=term-missing --cov-report=html
 
 check: lint format-check type-check test
+
+.PHONY: integration
+
+integration:
+	bash scripts/run_integration_tests.sh
