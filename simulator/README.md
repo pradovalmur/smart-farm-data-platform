@@ -92,3 +92,17 @@ HTTP responses and transport errors are classified
 to distinguish temporary failures from permanent errors.
 
 See [Retry Policies and Error Handling](../docs/retry-error-handling.md).
+
+## Reference Entity Registration
+
+The simulator registers cows and sensors before
+measurement ingestion.
+
+Reference registration integrates incremental Parquet
+reading, typed payload serialization, asynchronous HTTP
+communication and configurable retry policies.
+
+Registration is idempotent and exposes structured
+execution results.
+
+See [Cow and Sensor Registration](../docs/reference-registration.md).
