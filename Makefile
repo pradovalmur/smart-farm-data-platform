@@ -12,6 +12,10 @@ help:
 	@echo "  make test-integration  Run integration tests"
 	@echo "  make coverage          Run tests with coverage"
 	@echo "  make check             Run all quality checks"
+	@echo "  make simulator-install      Install simulator dependencies"
+	@echo "  make simulator-check        Run simulator quality checks"
+	@echo "  make simulator-coverage     Run simulator unit tests with coverage"
+	@echo "  make simulator-integration  Run simulator integration tests"
 
 install:
 	uv sync --locked --all-extras
@@ -47,7 +51,7 @@ check: lint format-check type-check test
 integration:
 	bash scripts/run_integration_tests.sh
 
-.PHONY: simulator-install simulator-check simulator-coverage
+.PHONY: simulator-install simulator-check simulator-coverage simulator-integration
 
 simulator-install:
 	cd simulator && uv sync --locked
@@ -55,8 +59,12 @@ simulator-install:
 simulator-check:
 	cd simulator && uv run --locked ruff check .
 	cd simulator && uv run --locked ruff format --check .
-	cd simulator && uv run --locked mypy src/ tests/
+	cd simulator && uv run --locked mypy src/ tests/ integration_tests/
 	cd simulator && uv run --locked pytest
 
 simulator-coverage:
-	cd simulator && uv run --locked pytest --cov=smart_farm_simulator --cov-report=term-missing
+	cd simulator && uv run --locked pytest tests/ --cov=smart_farm_simulator --cov-report=term-missing --cov-branch --cov-fail-under=100
+
+simulator-integration:
+	docker compose up -d --wait --wait-timeout 120
+	cd simulator && uv run --locked pytest integration_tests/ --no-cov -v
