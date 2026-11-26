@@ -34,6 +34,9 @@ def settings(
         "INGESTION_CONCURRENCY",
         "HTTP_TIMEOUT",
         "HTTP_CONNECT_TIMEOUT",
+        "RETRY_MAX_ATTEMPTS",
+        "RETRY_BASE_DELAY",
+        "RETRY_MAX_DELAY",
     ):
         monkeypatch.delenv(variable, raising=False)
 

@@ -22,6 +22,9 @@ def clean_environment(
         "BATCH_SIZE",
         "HTTP_TIMEOUT",
         "HTTP_CONNECT_TIMEOUT",
+        "RETRY_MAX_ATTEMPTS",
+        "RETRY_BASE_DELAY",
+        "RETRY_MAX_DELAY",
         "POSTGRES_DB",
         "POSTGRES_USER",
         "POSTGRES_PASSWORD",
@@ -139,6 +142,65 @@ def test_http_timeout_override(
     ["0", "-1", "nan", "inf", "-inf", "invalid"],
 )
 def test_invalid_http_timeout(
+    monkeypatch: pytest.MonkeyPatch,
+    variable: str,
+    value: str,
+) -> None:
+    monkeypatch.setenv(variable, value)
+
+    with pytest.raises(ValidationError):
+        SimulatorSettings()
+
+
+@pytest.mark.unit
+def test_default_retry_settings() -> None:
+    settings = SimulatorSettings()
+
+    assert settings.retry_max_attempts == 4
+    assert settings.retry_base_delay == 1.0
+    assert settings.retry_max_delay == 30.0
+
+
+@pytest.mark.unit
+def test_retry_settings_override(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("RETRY_MAX_ATTEMPTS", "6")
+    monkeypatch.setenv("RETRY_BASE_DELAY", "2")
+    monkeypatch.setenv("RETRY_MAX_DELAY", "60")
+
+    settings = SimulatorSettings()
+
+    assert settings.retry_max_attempts == 6
+    assert settings.retry_base_delay == 2.0
+    assert settings.retry_max_delay == 60.0
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "value",
+    ["0", "-1", "11", "invalid"],
+)
+def test_invalid_retry_max_attempts(
+    monkeypatch: pytest.MonkeyPatch,
+    value: str,
+) -> None:
+    monkeypatch.setenv("RETRY_MAX_ATTEMPTS", value)
+
+    with pytest.raises(ValidationError):
+        SimulatorSettings()
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "variable",
+    ["RETRY_BASE_DELAY", "RETRY_MAX_DELAY"],
+)
+@pytest.mark.parametrize(
+    "value",
+    ["0", "-1", "301", "nan", "inf", "-inf", "invalid"],
+)
+def test_invalid_retry_delay(
     monkeypatch: pytest.MonkeyPatch,
     variable: str,
     value: str,
