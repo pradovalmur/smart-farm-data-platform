@@ -19,6 +19,7 @@ def clean_environment(
         "API_BASE_URL",
         "DATA_DIR",
         "INGESTION_CONCURRENCY",
+        "BATCH_SIZE",
         "POSTGRES_DB",
         "POSTGRES_USER",
         "POSTGRES_PASSWORD",
@@ -70,3 +71,36 @@ def test_cached_simulator_settings() -> None:
         assert first is second
     finally:
         get_simulator_settings.cache_clear()
+
+
+@pytest.mark.unit
+def test_default_batch_size() -> None:
+    settings = SimulatorSettings()
+
+    assert settings.batch_size == 1000
+
+
+@pytest.mark.unit
+def test_batch_size_override(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("BATCH_SIZE", "5000")
+
+    settings = SimulatorSettings()
+
+    assert settings.batch_size == 5000
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "value",
+    ["0", "-1", "100001", "invalid"],
+)
+def test_invalid_batch_size_configuration(
+    monkeypatch: pytest.MonkeyPatch,
+    value: str,
+) -> None:
+    monkeypatch.setenv("BATCH_SIZE", value)
+
+    with pytest.raises(ValidationError):
+        SimulatorSettings()

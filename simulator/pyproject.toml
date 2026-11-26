@@ -66,3 +66,7 @@ branch = true
 [tool.coverage.report]
 show_missing = true
 precision = 2
+
+[[tool.mypy.overrides]]
+module = ["pyarrow", "pyarrow.*"]
+ignore_missing_imports = true

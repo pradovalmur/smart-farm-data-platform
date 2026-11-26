@@ -22,6 +22,12 @@ class SimulatorSettings(BaseSettings):
 
     data_dir: Path = Path("../cow_data")
 
+    batch_size: int = Field(
+        default=1000,
+        ge=1,
+        le=100000,
+    )
+
     ingestion_concurrency: int = Field(
         default=20,
         ge=1,
