@@ -46,3 +46,17 @@ The standalone project and configuration are prepared.
 Parquet reading, HTTP ingestion, concurrency management,
 retry policies and ingestion reporting will be implemented
 during the subsequent ingestion sprint.
+
+## Parquet Dataset Reader
+
+The simulator supports incremental reading of cows,
+sensors and measurements Parquet datasets.
+
+Configure the reading batch size using:
+
+    BATCH_SIZE=1000
+
+The reader preserves source records without applying
+business validation rules.
+
+See [Parquet Dataset Reader](../docs/parquet-dataset-reader.md).
