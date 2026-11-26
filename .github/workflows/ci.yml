@@ -242,6 +242,12 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Set up UV
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+
       - name: Configure environment
         run: cp .env.example .env
 
@@ -312,6 +318,10 @@ jobs:
       - name: Validate measurement API endpoints
         run: |
           docker compose exec -T api python - < scripts/validate_measurement_api.py
+
+      - name: Validate persistence across container recreation
+        run: |
+          uv run --locked --all-extras python scripts/validate_persistence.py
 
       - name: Validate application readiness and database recovery
         run: bash scripts/validate_readiness.sh
