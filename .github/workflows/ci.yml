@@ -309,6 +309,10 @@ jobs:
         run: |
           docker compose exec -T api python - < scripts/validate_sensor_api.py
 
+      - name: Validate measurement API endpoints
+        run: |
+          docker compose exec -T api python - < scripts/validate_measurement_api.py
+
       - name: Validate runtime security
         run: |
           docker compose exec -T api python -c '

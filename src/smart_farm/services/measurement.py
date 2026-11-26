@@ -15,19 +15,30 @@ from smart_farm.repositories import (
     SensorRepository,
 )
 from smart_farm.schemas import MeasurementCreate
+from smart_farm.services.results import RegistrationResult
 
 
 class MeasurementService:
-    """Manage measurement ingestion and business validation."""
+    """Manage sensor measurement registration."""
 
     def __init__(self, session: Session) -> None:
         self.session = session
-        self.repository = MeasurementRepository(session)
         self.cow_repository = CowRepository(session)
         self.sensor_repository = SensorRepository(session)
+        self.repository = MeasurementRepository(session)
 
-    def register(self, data: MeasurementCreate) -> Measurement:
+    def register(
+        self,
+        data: MeasurementCreate,
+    ) -> Measurement:
         """Register a measurement using idempotent semantics."""
+        return self.register_with_result(data).entity
+
+    def register_with_result(
+        self,
+        data: MeasurementCreate,
+    ) -> RegistrationResult[Measurement]:
+        """Register a measurement and report whether it was created."""
         try:
             cow = self.cow_repository.get_by_id(data.cow_id)
 
@@ -51,6 +62,8 @@ class MeasurementService:
                 value=data.value,
             )
 
+            created = measurement is not None
+
             if measurement is None:
                 measurement = self.repository.get_by_natural_key(
                     cow_id=data.cow_id,
@@ -63,12 +76,15 @@ class MeasurementService:
 
                 if measurement.value != data.value:
                     raise MeasurementConflictError(
-                        "Measurement already exists with a different value"
+                        "Measurement already exists with different value"
                     )
 
             self.session.commit()
 
-            return measurement
+            return RegistrationResult(
+                entity=measurement,
+                created=created,
+            )
 
         except Exception:
             self.session.rollback()
