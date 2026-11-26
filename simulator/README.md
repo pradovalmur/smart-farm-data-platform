@@ -1,0 +1,48 @@
+# Smart Farm Sensor Simulator
+
+Standalone Python application for simulating external
+sensors and submitting cattle data through the Smart Farm API.
+
+## Architecture
+
+The simulator runs independently from Smart Farm.
+
+It does not require Docker or direct database connectivity.
+
+## Requirements
+
+- Python 3.12
+- UV
+- Accessible Smart Farm HTTP API
+- Local Parquet datasets
+
+## Setup
+
+    uv sync --locked
+
+## Configuration
+
+    cp .env.example .env
+
+Default API endpoint:
+
+    http://localhost:8000
+
+Default dataset directory:
+
+    ../cow_data
+
+## Development
+
+    uv run ruff check .
+    uv run ruff format --check .
+    uv run mypy src/ tests/
+    uv run pytest
+
+## Implementation Status
+
+The standalone project and configuration are prepared.
+
+Parquet reading, HTTP ingestion, concurrency management,
+retry policies and ingestion reporting will be implemented
+during the subsequent ingestion sprint.

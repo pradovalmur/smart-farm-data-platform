@@ -46,3 +46,17 @@ check: lint format-check type-check test
 
 integration:
 	bash scripts/run_integration_tests.sh
+
+.PHONY: simulator-install simulator-check simulator-coverage
+
+simulator-install:
+	cd simulator && uv sync --locked
+
+simulator-check:
+	cd simulator && uv run --locked ruff check .
+	cd simulator && uv run --locked ruff format --check .
+	cd simulator && uv run --locked mypy src/ tests/
+	cd simulator && uv run --locked pytest
+
+simulator-coverage:
+	cd simulator && uv run --locked pytest --cov=smart_farm_simulator --cov-report=term-missing

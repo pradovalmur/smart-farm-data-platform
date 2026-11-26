@@ -21,7 +21,6 @@ A single Dockerfile provides three independent build targets:
 | Target | Responsibility |
 |---|---|
 | api | REST API, data persistence and reporting |
-| simulator | Parquet ingestion and HTTP communication |
 | migrations | Database schema version management |
 
 Python dependencies are isolated using optional dependencies
@@ -91,8 +90,6 @@ Platform: Linux ARM64, Docker Desktop.
 | Optimized API Bookworm | 297 MB | 100 | 2 |
 | Optimized API Trixie | 289 MB | 54 | 0 |
 | Optimized API DHI | 206 MB | 22 | 0 |
-| Simulator Trixie | 440 MB | 54 | 0 |
-| Simulator DHI | 357 MB | 22 | 0 |
 | Migrations Trixie | 282 MB | 54 | 0 |
 | Migrations DHI | 198 MB | 22 | 0 |
 
@@ -137,7 +134,7 @@ PostgreSQL connectivity and API health were successfully
 validated after applying these restrictions.
 
 Equivalent runtime restrictions should be applied to the
-simulator and migration services when they are introduced
+migration service
 into Docker Compose.
 
 ## Vulnerability Management
@@ -201,3 +198,11 @@ reports as build artifacts.
 - Kubernetes securityContext enforcement
 - Network policies and workload isolation
 
+
+## Standalone Sensor Simulator
+
+The sensor simulator runs as an independent Python application.
+
+It is no longer built or deployed as a Docker container.
+
+See [Simulator Architecture](simulator-architecture.md).

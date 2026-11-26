@@ -8,7 +8,6 @@ from pydantic import ValidationError
 from smart_farm.core.config import (
     ApplicationSettings,
     DatabaseSettings,
-    SimulatorSettings,
 )
 
 
@@ -30,9 +29,6 @@ def clean_environment(
         "POSTGRES_DB",
         "POSTGRES_USER",
         "POSTGRES_PASSWORD",
-        "API_BASE_URL",
-        "DATA_DIR",
-        "INGESTION_CONCURRENCY",
     )
 
     for variable in variables:
@@ -114,36 +110,6 @@ def test_missing_database_credentials(
 
 
 @pytest.mark.unit
-def test_simulator_settings_without_database_credentials() -> None:
-    settings = SimulatorSettings()
-
-    assert settings.ingestion_concurrency == 20
-    assert settings.api_base_url.host == "api"
-
-
-@pytest.mark.unit
-@pytest.mark.parametrize("value", ["0", "-1", "1001"])
-def test_invalid_ingestion_concurrency(
-    monkeypatch: pytest.MonkeyPatch,
-    value: str,
-) -> None:
-    monkeypatch.setenv("INGESTION_CONCURRENCY", value)
-
-    with pytest.raises(ValidationError):
-        SimulatorSettings()
-
-
-@pytest.mark.unit
-def test_invalid_api_url(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setenv("API_BASE_URL", "invalid-url")
-
-    with pytest.raises(ValidationError):
-        SimulatorSettings()
-
-
-@pytest.mark.unit
 def test_cached_application_settings() -> None:
     from smart_farm.core.config import get_application_settings
 
@@ -178,18 +144,3 @@ def test_cached_database_settings(
         assert first.postgres_db == "smart_farm"
     finally:
         get_database_settings.cache_clear()
-
-
-@pytest.mark.unit
-def test_cached_simulator_settings() -> None:
-    from smart_farm.core.config import get_simulator_settings
-
-    get_simulator_settings.cache_clear()
-
-    try:
-        first = get_simulator_settings()
-        second = get_simulator_settings()
-
-        assert first is second
-    finally:
-        get_simulator_settings.cache_clear()
