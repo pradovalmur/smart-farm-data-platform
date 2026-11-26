@@ -69,3 +69,46 @@ class ReferenceRegistrationResult:
     @property
     def is_successful(self) -> bool:
         return self.cows.is_successful and self.sensors.is_successful
+
+
+@dataclass(slots=True)
+class MeasurementIngestionResult:
+    """Track measurement ingestion outcomes."""
+
+    total: int = 0
+    created: int = 0
+    existing: int = 0
+    rejected: int = 0
+    conflicts: int = 0
+    not_found: int = 0
+    serialization_errors: int = 0
+    transport_errors: int = 0
+    http_errors: int = 0
+    attempts: int = 0
+    retries: int = 0
+
+    @property
+    def accepted(self) -> int:
+        """Return the number of accepted measurements."""
+        return self.created + self.existing
+
+    @property
+    def failed(self) -> int:
+        """Return the number of unexpected ingestion failures."""
+        return (
+            self.conflicts
+            + self.not_found
+            + self.serialization_errors
+            + self.transport_errors
+            + self.http_errors
+        )
+
+    @property
+    def accounted_for(self) -> int:
+        """Return the number of records with a final outcome."""
+        return self.accepted + self.rejected + self.failed
+
+    @property
+    def is_successful(self) -> bool:
+        """Determine whether ingestion completed without failures."""
+        return self.failed == 0 and self.accounted_for == self.total
