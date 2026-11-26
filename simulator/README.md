@@ -71,3 +71,13 @@ and Unix timestamps while preserving measurement values
 for API-side validation.
 
 See [Sensor Payload Serialization](../docs/sensor-payload-serialization.md).
+
+## Asynchronous HTTP Client
+
+The simulator uses HTTPX for asynchronous API communication,
+connection pooling and configurable timeouts.
+
+The HTTP client supports reference entity registration,
+measurement ingestion and API health checks.
+
+See [Asynchronous HTTP Client](../docs/asynchronous-http-client.md).

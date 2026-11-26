@@ -28,6 +28,18 @@ class SimulatorSettings(BaseSettings):
         le=100000,
     )
 
+    http_timeout: float = Field(
+        default=30.0,
+        gt=0,
+        allow_inf_nan=False,
+    )
+
+    http_connect_timeout: float = Field(
+        default=5.0,
+        gt=0,
+        allow_inf_nan=False,
+    )
+
     ingestion_concurrency: int = Field(
         default=20,
         ge=1,

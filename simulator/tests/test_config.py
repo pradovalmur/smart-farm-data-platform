@@ -20,6 +20,8 @@ def clean_environment(
         "DATA_DIR",
         "INGESTION_CONCURRENCY",
         "BATCH_SIZE",
+        "HTTP_TIMEOUT",
+        "HTTP_CONNECT_TIMEOUT",
         "POSTGRES_DB",
         "POSTGRES_USER",
         "POSTGRES_PASSWORD",
@@ -101,6 +103,47 @@ def test_invalid_batch_size_configuration(
     value: str,
 ) -> None:
     monkeypatch.setenv("BATCH_SIZE", value)
+
+    with pytest.raises(ValidationError):
+        SimulatorSettings()
+
+
+@pytest.mark.unit
+def test_default_http_timeouts() -> None:
+    settings = SimulatorSettings()
+
+    assert settings.http_timeout == 30.0
+    assert settings.http_connect_timeout == 5.0
+
+
+@pytest.mark.unit
+def test_http_timeout_override(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("HTTP_TIMEOUT", "60")
+    monkeypatch.setenv("HTTP_CONNECT_TIMEOUT", "10")
+
+    settings = SimulatorSettings()
+
+    assert settings.http_timeout == 60.0
+    assert settings.http_connect_timeout == 10.0
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "variable",
+    ["HTTP_TIMEOUT", "HTTP_CONNECT_TIMEOUT"],
+)
+@pytest.mark.parametrize(
+    "value",
+    ["0", "-1", "nan", "inf", "-inf", "invalid"],
+)
+def test_invalid_http_timeout(
+    monkeypatch: pytest.MonkeyPatch,
+    variable: str,
+    value: str,
+) -> None:
+    monkeypatch.setenv(variable, value)
 
     with pytest.raises(ValidationError):
         SimulatorSettings()
