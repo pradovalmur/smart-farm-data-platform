@@ -313,6 +313,9 @@ jobs:
         run: |
           docker compose exec -T api python - < scripts/validate_measurement_api.py
 
+      - name: Validate application readiness and database recovery
+        run: bash scripts/validate_readiness.sh
+
       - name: Validate runtime security
         run: |
           docker compose exec -T api python -c '
