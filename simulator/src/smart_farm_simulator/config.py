@@ -40,6 +40,26 @@ class SimulatorSettings(BaseSettings):
         allow_inf_nan=False,
     )
 
+    retry_max_attempts: int = Field(
+        default=4,
+        ge=1,
+        le=10,
+    )
+
+    retry_base_delay: float = Field(
+        default=1.0,
+        gt=0,
+        le=300,
+        allow_inf_nan=False,
+    )
+
+    retry_max_delay: float = Field(
+        default=30.0,
+        gt=0,
+        le=300,
+        allow_inf_nan=False,
+    )
+
     ingestion_concurrency: int = Field(
         default=20,
         ge=1,

@@ -81,3 +81,14 @@ The HTTP client supports reference entity registration,
 measurement ingestion and API health checks.
 
 See [Asynchronous HTTP Client](../docs/asynchronous-http-client.md).
+
+## Retry Policies and Error Handling
+
+The simulator provides an asynchronous retry executor
+with bounded retries, exponential backoff, full jitter
+and Retry-After support.
+
+HTTP responses and transport errors are classified
+to distinguish temporary failures from permanent errors.
+
+See [Retry Policies and Error Handling](../docs/retry-error-handling.md).
