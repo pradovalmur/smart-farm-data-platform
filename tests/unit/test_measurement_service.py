@@ -231,3 +231,34 @@ def test_commit_failure(
 
     session.commit.assert_called_once()
     session.rollback.assert_called_once()
+
+
+@pytest.mark.parametrize("created", [True, False])
+def test_measurement_registration_result(
+    service: MeasurementService,
+    session: MagicMock,
+    payload: MeasurementCreate,
+    created: bool,
+) -> None:
+    measurement = Measurement(
+        id=1,
+        cow_id=payload.cow_id,
+        sensor_id=payload.sensor_id,
+        measured_at=payload.measured_at,
+        value=payload.value,
+        ingested_at=payload.measured_at,
+    )
+
+    cast(MagicMock, service.repository.create_if_absent).return_value = (
+        measurement if created else None
+    )
+
+    cast(MagicMock, service.repository.get_by_natural_key).return_value = measurement
+
+    result = service.register_with_result(payload)
+
+    assert result.entity is measurement
+    assert result.created is created
+
+    session.commit.assert_called_once()
+    session.rollback.assert_not_called()
