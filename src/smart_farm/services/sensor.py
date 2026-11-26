@@ -11,6 +11,7 @@ from smart_farm.core.exceptions import (
 from smart_farm.models import Sensor
 from smart_farm.repositories import SensorRepository
 from smart_farm.schemas import SensorCreate
+from smart_farm.services.results import RegistrationResult
 
 
 class SensorService:
@@ -26,11 +27,21 @@ class SensorService:
         data: SensorCreate,
     ) -> Sensor:
         """Register a sensor using idempotent semantics."""
+        return self.register_with_result(sensor_id, data).entity
+
+    def register_with_result(
+        self,
+        sensor_id: UUID,
+        data: SensorCreate,
+    ) -> RegistrationResult[Sensor]:
+        """Register a sensor and report whether it was created."""
         try:
             sensor = self.repository.create_if_absent(
                 sensor_id=sensor_id,
                 unit=data.unit,
             )
+
+            created = sensor is not None
 
             if sensor is None:
                 sensor = self.get_by_id(sensor_id)
@@ -42,7 +53,10 @@ class SensorService:
 
             self.session.commit()
 
-            return sensor
+            return RegistrationResult(
+                entity=sensor,
+                created=created,
+            )
 
         except Exception:
             self.session.rollback()

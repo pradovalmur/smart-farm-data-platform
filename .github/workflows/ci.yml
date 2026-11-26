@@ -305,6 +305,10 @@ jobs:
         run: |
           docker compose exec -T api python - < scripts/validate_cow_api.py
 
+      - name: Validate sensor API endpoints
+        run: |
+          docker compose exec -T api python - < scripts/validate_sensor_api.py
+
       - name: Validate runtime security
         run: |
           docker compose exec -T api python -c '

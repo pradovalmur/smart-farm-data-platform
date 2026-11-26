@@ -114,3 +114,28 @@ def test_get_missing_sensor(service: SensorService) -> None:
 
     with pytest.raises(SensorNotFoundError):
         service.get_by_id(uuid4())
+
+
+@pytest.mark.parametrize("created", [True, False])
+def test_registration_result(
+    service: SensorService,
+    session: MagicMock,
+    sensor: Sensor,
+    created: bool,
+) -> None:
+    cast(MagicMock, service.repository.create_if_absent).return_value = (
+        sensor if created else None
+    )
+
+    cast(MagicMock, service.repository.get_by_id).return_value = sensor
+
+    result = service.register_with_result(
+        sensor.id,
+        SensorCreate(unit="kg"),
+    )
+
+    assert result.entity is sensor
+    assert result.created is created
+
+    session.commit.assert_called_once()
+    session.rollback.assert_not_called()
