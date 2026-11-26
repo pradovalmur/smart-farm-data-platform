@@ -106,3 +106,17 @@ Registration is idempotent and exposes structured
 execution results.
 
 See [Cow and Sensor Registration](../docs/reference-registration.md).
+
+## Concurrent Measurement Ingestion
+
+The simulator processes measurements using a bounded
+producer-consumer architecture with asyncio.TaskGroup.
+
+Configurable concurrency, backpressure, connection
+pooling and retry policies support scalable ingestion
+without loading the entire dataset into memory.
+
+Business rejections are tracked separately from
+operational failures.
+
+See [Concurrent Measurement Ingestion](../docs/concurrent-measurement-ingestion.md).
