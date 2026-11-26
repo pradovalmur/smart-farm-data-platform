@@ -60,3 +60,14 @@ The reader preserves source records without applying
 business validation rules.
 
 See [Parquet Dataset Reader](../docs/parquet-dataset-reader.md).
+
+## Payload Serialization
+
+Source records are converted into typed JSON-compatible
+payloads before HTTP submission.
+
+The serialization layer normalizes UUIDs, birthdates
+and Unix timestamps while preserving measurement values
+for API-side validation.
+
+See [Sensor Payload Serialization](../docs/sensor-payload-serialization.md).
