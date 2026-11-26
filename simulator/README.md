@@ -134,3 +134,29 @@ Execution reports can be displayed in the terminal
 or exported as structured JSON.
 
 See [Ingestion Metrics and Reporting](../docs/ingestion-metrics-reporting.md).
+
+## Command-Line Interface
+
+Install the simulator dependencies:
+
+    uv sync --locked
+
+Display available CLI arguments:
+
+    uv run --locked smart-farm-simulator --help
+
+Run a controlled ingestion of 1000 measurements:
+
+    uv run --locked smart-farm-simulator \
+      --limit 1000 \
+      --concurrency 20 \
+      --progress-interval 200 \
+      --report-dir ./reports
+
+The CLI supports configuration overrides, API readiness
+validation, execution metrics, progress reporting,
+JSON export and standardized process exit codes.
+
+Running without --limit processes the complete dataset.
+
+See [Simulator CLI](../docs/simulator-cli.md).

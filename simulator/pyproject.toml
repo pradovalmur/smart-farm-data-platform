@@ -70,3 +70,6 @@ precision = 2
 [[tool.mypy.overrides]]
 module = ["pyarrow", "pyarrow.*"]
 ignore_missing_imports = true
+
+[project.scripts]
+smart-farm-simulator = "smart_farm_simulator.cli:main"
