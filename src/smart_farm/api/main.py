@@ -6,6 +6,7 @@ from smart_farm.api.exception_handlers import register_exception_handlers
 from smart_farm.api.routers.cows import router as cows_router
 from smart_farm.api.routers.health import router as health_router
 from smart_farm.api.routers.measurements import router as measurements_router
+from smart_farm.api.routers.reporting import router as reporting_router
 from smart_farm.api.routers.sensors import router as sensors_router
 from smart_farm.core.config import get_application_settings
 
@@ -33,3 +34,4 @@ app.include_router(sensors_router)
 app.include_router(measurements_router)
 
 app.include_router(health_router)
+app.include_router(reporting_router)
