@@ -45,6 +45,16 @@ echo "[INFO] Validating Measurement API"
 docker compose exec -T api python - \
     < scripts/validate_measurement_api.py
 
+echo "[INFO] Validating reporting database and snapshot consistency"
+
+docker compose exec -T api python - \
+    < scripts/validate_reporting_database.py
+
+echo "[INFO] Validating reporting interfaces"
+
+docker compose exec -T api python - \
+    < scripts/validate_reporting_interfaces.py
+
 echo "[INFO] Validating persistence across container recreation"
 
 uv run --locked --all-extras python scripts/validate_persistence.py

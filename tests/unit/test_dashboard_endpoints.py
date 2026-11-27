@@ -241,3 +241,23 @@ async def test_dashboard_static_assets(
     assert response.status_code == 200
     assert content_type in response.headers["content-type"]
     assert response.content
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["20240710", "2024-W28-3", "2024-7-10", ""],
+)
+async def test_dashboard_invalid_date_format(
+    client: AsyncClient,
+    reporting_mock: MagicMock,
+    value: str,
+) -> None:
+    response = await client.get(
+        "/dashboard",
+        params={"date": value},
+    )
+
+    assert response.status_code == 422
+    assert "Report date must use YYYY-MM-DD format" in response.text
+
+    reporting_mock.assert_not_called()
