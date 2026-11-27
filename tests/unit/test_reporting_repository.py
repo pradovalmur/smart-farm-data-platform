@@ -1,6 +1,7 @@
 """Unit tests for analytical reporting repositories."""
 
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from unittest.mock import MagicMock
 from uuid import uuid4
 
@@ -11,6 +12,7 @@ from sqlalchemy.orm import Session
 from smart_farm.reporting.results import (
     DailyMilkProduction,
     LatestCowWeight,
+    MilkHistoricalBaseline,
     RollingAverageWeight,
 )
 from smart_farm.repositories.reporting import ReportingRepository
@@ -437,5 +439,123 @@ def test_rolling_average_weight_query(
     assert datetime(2024, 6, 11, tzinfo=UTC) in parameters.values()
 
     assert datetime(2024, 7, 11, tzinfo=UTC) in parameters.values()
+
+    session.execute.assert_called_once()
+
+
+def test_milk_historical_baseline(
+    session: MagicMock,
+) -> None:
+    cow_id = uuid4()
+
+    session.execute.return_value = [
+        (cow_id, 4.75, Decimal("3.5"), 7),
+    ]
+
+    result = ReportingRepository(session).get_milk_historical_baseline(
+        date(2024, 7, 10)
+    )
+
+    assert result == [
+        MilkHistoricalBaseline(
+            cow_id=cow_id,
+            average_milk_per_measurement_7d=4.75,
+            average_daily_measurement_count_7d=3.5,
+            milk_measurement_days_7d=7,
+        )
+    ]
+
+    assert isinstance(
+        result[0].average_daily_measurement_count_7d,
+        float,
+    )
+
+    session.execute.assert_called_once()
+    session.commit.assert_not_called()
+
+
+def test_milk_historical_baseline_missing(
+    session: MagicMock,
+) -> None:
+    cow_id = uuid4()
+
+    session.execute.return_value = [
+        (cow_id, None, None, 0),
+    ]
+
+    result = ReportingRepository(session).get_milk_historical_baseline(
+        date(2024, 7, 10)
+    )
+
+    assert result == [
+        MilkHistoricalBaseline(cow_id, None, None, 0),
+    ]
+
+
+def test_milk_historical_baseline_zero(
+    session: MagicMock,
+) -> None:
+    cow_id = uuid4()
+
+    session.execute.return_value = [
+        (cow_id, 0.0, Decimal("2.0"), 5),
+    ]
+
+    result = ReportingRepository(session).get_milk_historical_baseline(
+        date(2024, 7, 10)
+    )
+
+    assert result == [
+        MilkHistoricalBaseline(cow_id, 0.0, 2.0, 5),
+    ]
+
+
+def test_milk_historical_baseline_empty(
+    session: MagicMock,
+) -> None:
+    session.execute.return_value = []
+
+    result = ReportingRepository(session).get_milk_historical_baseline(date(1900, 1, 1))
+
+    assert result == []
+
+
+def test_milk_historical_baseline_query(
+    session: MagicMock,
+) -> None:
+    report_date = date(2024, 7, 10)
+    session.execute.return_value = []
+
+    ReportingRepository(session).get_milk_historical_baseline(report_date)
+
+    statement = session.execute.call_args.args[0]
+    engine = create_engine("postgresql+psycopg://")
+
+    try:
+        compiled = statement.compile(dialect=engine.dialect)
+    finally:
+        engine.dispose()
+
+    sql = str(compiled)
+    parameters = compiled.params
+
+    assert "avg(measurements.value)" in sql
+    assert "count(measurements.id)" in sql
+    assert "avg(daily_milk.daily_mean)" in sql
+    assert "avg(daily_milk.daily_count)" in sql
+    assert "GROUP BY measurements.cow_id" in sql
+    assert "GROUP BY daily_milk.cow_id" in sql
+    assert "LEFT OUTER JOIN" in sql
+    assert "measurements.measured_at >=" in sql
+    assert "measurements.measured_at <" in sql
+    assert "cows.birthdate <=" in sql
+
+    assert "L" in parameters.values()
+    assert "UTC" in parameters.values()
+    assert report_date in parameters.values()
+
+    assert datetime(2024, 7, 3, tzinfo=UTC) in parameters.values()
+
+    assert datetime(2024, 7, 10, tzinfo=UTC) in parameters.values()
 
     session.execute.assert_called_once()

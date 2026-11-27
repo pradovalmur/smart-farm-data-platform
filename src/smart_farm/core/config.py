@@ -68,3 +68,24 @@ def get_application_settings() -> ApplicationSettings:
 def get_database_settings() -> DatabaseSettings:
     """Return cached database settings."""
     return DatabaseSettings.model_validate({})
+
+
+class ReportingSettings(BaseConfiguration):
+    """Reporting and health indicator configuration."""
+
+    weight_loss_threshold: float = Field(default=5.0, gt=0, le=100, allow_inf_nan=False)
+    milk_production_drop_threshold: float = Field(
+        default=20.0, gt=0, le=100, allow_inf_nan=False
+    )
+    milk_coverage_drop_threshold: float = Field(
+        default=30.0, gt=0, le=100, allow_inf_nan=False
+    )
+
+    weight_min_history_days: int = Field(default=7, ge=1, le=30)
+    milk_min_history_days: int = Field(default=5, ge=1, le=7)
+
+
+@lru_cache(maxsize=1)
+def get_reporting_settings() -> ReportingSettings:
+    """Return cached reporting settings."""
+    return ReportingSettings()

@@ -6,10 +6,15 @@ from sqlalchemy import Date, cast, func, select, true
 from sqlalchemy.orm import Session
 
 from smart_farm.models import Cow, Measurement, Sensor
-from smart_farm.reporting.periods import daily_period, rolling_30_day_period
+from smart_farm.reporting.periods import (
+    daily_period,
+    previous_7_day_period,
+    rolling_30_day_period,
+)
 from smart_farm.reporting.results import (
     DailyMilkProduction,
     LatestCowWeight,
+    MilkHistoricalBaseline,
     RollingAverageWeight,
 )
 
@@ -186,4 +191,87 @@ class ReportingRepository:
                 weight_measurement_days_30d=days,
             )
             for cow_id, average, count, days in self.session.execute(statement)
+        ]
+
+    def get_milk_historical_baseline(
+        self,
+        report_date: date,
+    ) -> list[MilkHistoricalBaseline]:
+        """Aggregate daily milk statistics over the previous seven days."""
+        period = previous_7_day_period(report_date)
+
+        measurement_date = cast(
+            func.timezone("UTC", Measurement.measured_at),
+            Date,
+        )
+
+        daily_milk = (
+            select(
+                Measurement.cow_id.label("cow_id"),
+                measurement_date.label("measurement_date"),
+                func.avg(Measurement.value).label("daily_mean"),
+                func.count(Measurement.id).label("daily_count"),
+            )
+            .select_from(Measurement)
+            .join(Sensor, Sensor.id == Measurement.sensor_id)
+            .where(
+                Sensor.unit == "L",
+                Measurement.measured_at >= period.start,
+                Measurement.measured_at < period.end,
+            )
+            .group_by(
+                Measurement.cow_id,
+                measurement_date,
+            )
+            .subquery("daily_milk")
+        )
+
+        baseline = (
+            select(
+                daily_milk.c.cow_id,
+                func.avg(daily_milk.c.daily_mean).label(
+                    "average_milk_per_measurement_7d"
+                ),
+                func.avg(daily_milk.c.daily_count).label(
+                    "average_daily_measurement_count_7d"
+                ),
+                func.count().label("milk_measurement_days_7d"),
+            )
+            .group_by(daily_milk.c.cow_id)
+            .subquery("milk_baseline")
+        )
+
+        statement = (
+            select(
+                Cow.id,
+                baseline.c.average_milk_per_measurement_7d,
+                baseline.c.average_daily_measurement_count_7d,
+                func.coalesce(
+                    baseline.c.milk_measurement_days_7d,
+                    0,
+                ),
+            )
+            .select_from(Cow)
+            .outerjoin(
+                baseline,
+                baseline.c.cow_id == Cow.id,
+            )
+            .where(Cow.birthdate <= report_date)
+            .order_by(Cow.id)
+        )
+
+        return [
+            MilkHistoricalBaseline(
+                cow_id=cow_id,
+                average_milk_per_measurement_7d=(
+                    float(milk_average) if milk_average is not None else None
+                ),
+                average_daily_measurement_count_7d=(
+                    float(count_average) if count_average is not None else None
+                ),
+                milk_measurement_days_7d=days,
+            )
+            for cow_id, milk_average, count_average, days in self.session.execute(
+                statement
+            )
         ]
