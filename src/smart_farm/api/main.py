@@ -1,9 +1,13 @@
 """Smart Farm REST API entry point."""
 
+from pathlib import Path
+
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
 from smart_farm.api.exception_handlers import register_exception_handlers
 from smart_farm.api.routers.cows import router as cows_router
+from smart_farm.api.routers.dashboard import router as dashboard_router
 from smart_farm.api.routers.health import router as health_router
 from smart_farm.api.routers.measurements import router as measurements_router
 from smart_farm.api.routers.reporting import router as reporting_router
@@ -35,3 +39,11 @@ app.include_router(measurements_router)
 
 app.include_router(health_router)
 app.include_router(reporting_router)
+
+app.include_router(dashboard_router)
+
+app.mount(
+    "/static",
+    StaticFiles(directory=Path(__file__).resolve().parent / "static"),
+    name="dashboard-static",
+)

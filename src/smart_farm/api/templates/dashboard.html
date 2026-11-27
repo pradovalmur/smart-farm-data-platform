@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Smart Farm | Herd Analytics</title>
+    <link rel="stylesheet"
+          href="{{ url_for('dashboard-static', path='/dashboard.css') }}">
+    <script defer
+            src="{{ url_for('dashboard-static', path='/dashboard.js') }}">
+    </script>
+</head>
+
+{% macro metric(value, unit='') -%}
+    {% if value is not none %}
+        {{ "{:,.2f}".format(value) }}{{ unit }}
+    {% else %}
+        <span class="missing">N/A</span>
+    {% endif %}
+{%- endmacro %}
+
+{% macro indicator(item) %}
+    <div class="indicator">
+        <span class="status {{ item.status.value }}">
+            {{ item.status.value.replace('_', ' ') | title }}
+        </span>
+        <dl>
+            <dt>Current</dt>
+            <dd>{{ metric(item.current_value) }}</dd>
+            <dt>Baseline</dt>
+            <dd>{{ metric(item.baseline_value) }}</dd>
+            <dt>Reduction</dt>
+            <dd>{{ metric(item.reduction_percentage, '%') }}</dd>
+            <dt>Threshold</dt>
+            <dd>{{ metric(item.threshold_percentage, '%') }}</dd>
+        </dl>
+    </div>
+{% endmacro %}
+
+<body>
+
+<header class="topbar">
+    <div class="brand">
+        <div class="brand-icon">SF</div>
+        <div>
+            <strong>Smart Farm</strong>
+            <small>Data Platform</small>
+        </div>
+    </div>
+    <nav>
+        <a href="/dashboard">Dashboard</a>
+        <a href="/docs">API documentation</a>
+    </nav>
+</header>
+
+<main class="container">
+
+    <section class="page-heading">
+        <div>
+            <p class="eyebrow">FARM OPERATIONS / ANALYTICS</p>
+            <h1>Herd overview</h1>
+            <p class="muted">
+                Daily production, weight and health monitoring.
+            </p>
+        </div>
+
+        <form method="get" action="/dashboard" class="date-form">
+            <label for="report-date">Reporting date (UTC)</label>
+            <div class="form-controls">
+                <input type="date"
+                       id="report-date"
+                       name="date"
+                       value="{{ selected_date }}"
+                       min="{{ min_date }}"
+                       max="{{ max_date }}"
+                       required>
+                <button type="submit">Generate report</button>
+            </div>
+        </form>
+    </section>
+
+    {% if error %}
+        <section class="error-panel" role="alert">
+            <h2>Unable to generate report</h2>
+            <p>{{ error }}</p>
+        </section>
+    {% endif %}
+
+    {% if report %}
+    {% set s = report.summary %}
+
+    <div class="report-meta">
+        <span>Report date: <strong>{{ report.report_date }}</strong></span>
+        <span>
+            Generated:
+            {{ report.generated_at.strftime('%Y-%m-%d %H:%M:%S UTC') }}
+        </span>
+        <a href="/reports/daily?date={{ report.report_date }}">
+            View JSON report
+        </a>
+    </div>
+
+    <section class="kpi-grid" aria-label="Herd key performance indicators">
+
+        <article class="kpi">
+            <p class="kpi-label">Eligible cows</p>
+            <strong class="kpi-value">{{ s.eligible_cows }}</strong>
+            <small>{{ s.cows_with_milk_data }} with milk data</small>
+        </article>
+
+        <article class="kpi">
+            <p class="kpi-label">Daily milk production</p>
+            <strong class="kpi-value">
+                {{ metric(s.total_daily_milk_liters, ' L') }}
+            </strong>
+            <small>{{ s.total_milk_measurements }} measurements</small>
+        </article>
+
+        <article class="kpi">
+            <p class="kpi-label">Average latest weight</p>
+            <strong class="kpi-value">
+                {{ metric(s.average_latest_weight_kg, ' kg') }}
+            </strong>
+            <small>{{ s.cows_with_weight_data }} cows with weight data</small>
+        </article>
+
+        <article class="kpi">
+            <p class="kpi-label">Health alerts</p>
+            <strong class="kpi-value danger">{{ s.health_alerts }}</strong>
+            <small>Potential health anomalies</small>
+        </article>
+
+        <article class="kpi">
+            <p class="kpi-label">Data quality warnings</p>
+            <strong class="kpi-value warning">
+                {{ s.data_quality_warnings }}
+            </strong>
+            <small>Reduced measurement coverage</small>
+        </article>
+
+        <article class="kpi">
+            <p class="kpi-label">Insufficient health data</p>
+            <strong class="kpi-value">
+                {{ s.insufficient_health_data }}
+            </strong>
+            <small>Additional observations required</small>
+        </article>
+
+    </section>
+
+    <section class="overview-grid">
+
+        <article class="panel">
+            <h2>Herd health distribution</h2>
+            <p class="muted">Combined health assessment</p>
+
+            {% if s.eligible_cows %}
+                {% set healthy_pct =
+                    100 * s.no_health_alerts / s.eligible_cows %}
+                {% set alert_pct =
+                    100 * s.health_alerts / s.eligible_cows %}
+
+                <div class="health-chart">
+                    <div class="donut"
+                         role="img"
+                         aria-label="Health status distribution"
+                         style="--healthy: {{ healthy_pct }}%;
+                                --alert: {{ healthy_pct + alert_pct }}%;">
+                        <div class="donut-center">
+                            <strong>{{ s.eligible_cows }}</strong>
+                            <small>Total cows</small>
+                        </div>
+                    </div>
+
+                    <div class="legend">
+                        <div>
+                            <i class="dot green"></i>
+                            <span>No health alerts</span>
+                            <strong>{{ s.no_health_alerts }}</strong>
+                        </div>
+                        <div>
+                            <i class="dot red"></i>
+                            <span>Health alerts</span>
+                            <strong>{{ s.health_alerts }}</strong>
+                        </div>
+                        <div>
+                            <i class="dot grey"></i>
+                            <span>Insufficient data</span>
+                            <strong>{{ s.insufficient_health_data }}</strong>
+                        </div>
+                    </div>
+                </div>
+            {% else %}
+                <p class="empty-state">No eligible cows for this date.</p>
+            {% endif %}
+        </article>
+
+        <article class="panel">
+            <h2>Measurement availability</h2>
+            <p class="muted">Coverage across the eligible herd</p>
+
+            {% for label, count in [
+                ('Daily milk', s.cows_with_milk_data),
+                ('Latest weight', s.cows_with_weight_data),
+                ('30-day weight', s.cows_with_rolling_weight_data)
+            ] %}
+                <div class="coverage-item">
+                    <div class="coverage-label">
+                        <span>{{ label }}</span>
+                        <strong>{{ count }} / {{ s.eligible_cows }}</strong>
+                    </div>
+                    <progress value="{{ count }}"
+                              aria-label="{{ label }}"
+                              max="{{ s.eligible_cows or 1 }}">
+                    </progress>
+                </div>
+            {% endfor %}
+        </article>
+
+    </section>
+
+    <section class="panel">
+        <div class="section-heading">
+            <div>
+                <h2>Health alerts</h2>
+                <p class="muted">
+                    Cows requiring additional observation.
+                </p>
+            </div>
+            <span class="status alert">{{ s.health_alerts }} alerts</span>
+        </div>
+
+        {% if s.health_alerts %}
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Cow</th>
+                        <th>Latest weight</th>
+                        <th>30-day average</th>
+                        <th>Weight reduction</th>
+                        <th>Milk reduction</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for cow in report.cows
+                       if cow.health.health_status.value == 'alert' %}
+                    <tr>
+                        <td>
+                            <strong>{{ cow.cow_name }}</strong>
+                            <small class="cow-id">{{ cow.cow_id }}</small>
+                        </td>
+                        <td>{{ metric(cow.latest_weight_kg, ' kg') }}</td>
+                        <td>{{ metric(cow.average_weight_30d_kg, ' kg') }}</td>
+                        <td>
+                            <span class="status {{ cow.health.weight_loss.status.value }}">
+                                {{ metric(cow.health.weight_loss.reduction_percentage, '%') }}
+                            </span>
+                        </td>
+                        <td>
+                            <span class="status {{ cow.health.milk_production_drop.status.value }}">
+                                {{ metric(cow.health.milk_production_drop.reduction_percentage, '%') }}
+                            </span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+            <p class="empty-state">No health alerts identified.</p>
+        {% endif %}
+
+    </section>
+
+    <section class="panel">
+        <div class="section-heading">
+            <div>
+                <h2>Individual cow reports</h2>
+                <p class="muted">
+                    Production, weight and analytical indicators.
+                </p>
+            </div>
+            <span id="visible-count" aria-live="polite">
+                {{ s.eligible_cows }} cows
+            </span>
+        </div>
+
+        <div class="filters">
+            <input id="cow-search"
+                   type="search"
+                   aria-label="Search cows"
+                   placeholder="Search by name or UUID">
+
+            <select id="health-filter" aria-label="Health status filter">
+                <option value="all">All health statuses</option>
+                <option value="alert">Health alerts</option>
+                <option value="no_alert">No alerts</option>
+                <option value="insufficient_data">Insufficient data</option>
+            </select>
+
+            <select id="quality-filter" aria-label="Data quality filter">
+                <option value="all">All data quality statuses</option>
+                <option value="true">Quality warnings</option>
+                <option value="false">No quality warnings</option>
+            </select>
+
+            <select id="sort-order" aria-label="Sort cows">
+                <option value="name">Name A–Z</option>
+                <option value="milk">Milk production: highest</option>
+                <option value="weight">Latest weight: highest</option>
+                <option value="loss">Weight reduction: highest</option>
+            </select>
+        </div>
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Cow</th>
+                        <th>Milk (L)</th>
+                        <th>Measurements</th>
+                        <th>Latest weight (kg)</th>
+                        <th>30-day avg. (kg)</th>
+                        <th>Health status</th>
+                        <th>Data quality</th>
+                        <th>Details</th>
+                    </tr>
+                </thead>
+
+                <tbody id="cow-rows">
+                {% for cow in report.cows %}
+                <tr class="cow-row"
+                    data-name="{{ cow.cow_name }}"
+                    data-id="{{ cow.cow_id }}"
+                    data-health="{{ cow.health.health_status.value }}"
+                    data-quality="{{ cow.health.has_data_quality_warning | lower }}"
+                    data-milk="{{ cow.daily_milk_liters if cow.daily_milk_liters is not none else '' }}"
+                    data-weight="{{ cow.latest_weight_kg if cow.latest_weight_kg is not none else '' }}"
+                    data-loss="{{ cow.health.weight_loss.reduction_percentage if cow.health.weight_loss.reduction_percentage is not none else '' }}">
+
+                    <td>
+                        <strong>{{ cow.cow_name }}</strong>
+                        <small class="cow-id">{{ cow.cow_id }}</small>
+                    </td>
+                    <td>{{ metric(cow.daily_milk_liters) }}</td>
+                    <td>{{ cow.milk_measurement_count }}</td>
+                    <td>{{ metric(cow.latest_weight_kg) }}</td>
+                    <td>{{ metric(cow.average_weight_30d_kg) }}</td>
+                    <td>
+                        <span class="status {{ cow.health.health_status.value }}">
+                            {{ cow.health.health_status.value.replace('_', ' ') | title }}
+                        </span>
+                    </td>
+                    <td>
+                        {% set quality = cow.health.milk_measurement_coverage_drop %}
+                        {% if quality.status.value == 'alert' %}
+                            <span class="status quality-warning">Warning</span>
+                        {% else %}
+                            <span class="status {{ quality.status.value }}">
+                                {{ quality.status.value.replace('_', ' ') | title }}
+                            </span>
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        <details>
+                            <summary>View</summary>
+                            <div class="cow-details">
+                                <h3>Weight loss</h3>
+                                {{ indicator(cow.health.weight_loss) }}
+
+                                <h3>Milk production drop</h3>
+                                {{ indicator(cow.health.milk_production_drop) }}
+
+                                <h3>Measurement coverage</h3>
+                                {{ indicator(cow.health.milk_measurement_coverage_drop) }}
+
+                                <h3>Measurement history</h3>
+                                <dl>
+                                    <dt>Latest weight recorded</dt>
+                                    <dd>
+                                        {% if cow.latest_weight_at %}
+                                            {{ cow.latest_weight_at.strftime('%Y-%m-%d %H:%M UTC') }}
+                                        {% else %}
+                                            N/A
+                                        {% endif %}
+                                    </dd>
+                                    <dt>30-day measurements</dt>
+                                    <dd>{{ cow.weight_measurement_count_30d }}</dd>
+                                    <dt>30-day coverage</dt>
+                                    <dd>{{ cow.weight_measurement_days_30d }} days</dd>
+                                </dl>
+                            </div>
+                        </details>
+                    </td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <p id="empty-results"
+           class="empty-state"
+           {% if report.cows %}hidden{% endif %}>
+            No matching cows found.
+        </p>
+
+    </section>
+
+    <p class="disclaimer">
+        Health indicators are analytical heuristics, not veterinary diagnoses.
+        Missing observations are not treated as zero production.
+        Latest weight may originate from an earlier reporting date.
+    </p>
+
+    {% endif %}
+
+</main>
+
+<footer>
+    Smart Farm Data Platform &middot; Analytical Reporting
+</footer>
+
+</body>
+</html>
