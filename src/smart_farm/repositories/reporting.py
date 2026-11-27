@@ -2,12 +2,12 @@
 
 from datetime import date
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, true
 from sqlalchemy.orm import Session
 
 from smart_farm.models import Cow, Measurement, Sensor
 from smart_farm.reporting.periods import daily_period
-from smart_farm.reporting.results import DailyMilkProduction
+from smart_farm.reporting.results import DailyMilkProduction, LatestCowWeight
 
 
 class ReportingRepository:
@@ -67,4 +67,54 @@ class ReportingRepository:
                 average_milk_per_measurement=average,
             )
             for cow_id, total, count, average in self.session.execute(statement)
+        ]
+
+    def get_latest_cow_weight(
+        self,
+        report_date: date,
+    ) -> list[LatestCowWeight]:
+        """Retrieve the latest valid weight per eligible cow."""
+        period = daily_period(report_date)
+
+        latest_weight = (
+            select(
+                Measurement.value.label("latest_weight_kg"),
+                Measurement.measured_at.label("latest_weight_at"),
+            )
+            .select_from(Measurement)
+            .join(Sensor, Sensor.id == Measurement.sensor_id)
+            .where(
+                Measurement.cow_id == Cow.id,
+                Sensor.unit == "kg",
+                Measurement.value > 0,
+                Measurement.measured_at < period.end,
+            )
+            .correlate(Cow)
+            .order_by(
+                Measurement.measured_at.desc(),
+                Measurement.id.desc(),
+            )
+            .limit(1)
+            .lateral("latest_weight")
+        )
+
+        statement = (
+            select(
+                Cow.id,
+                latest_weight.c.latest_weight_kg,
+                latest_weight.c.latest_weight_at,
+            )
+            .select_from(Cow)
+            .outerjoin(latest_weight, true())
+            .where(Cow.birthdate <= report_date)
+            .order_by(Cow.id)
+        )
+
+        return [
+            LatestCowWeight(
+                cow_id=cow_id,
+                latest_weight_kg=weight,
+                latest_weight_at=measured_at,
+            )
+            for cow_id, weight, measured_at in self.session.execute(statement)
         ]
