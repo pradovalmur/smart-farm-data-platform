@@ -2,12 +2,16 @@
 
 from datetime import date
 
-from sqlalchemy import func, select, true
+from sqlalchemy import Date, cast, func, select, true
 from sqlalchemy.orm import Session
 
 from smart_farm.models import Cow, Measurement, Sensor
-from smart_farm.reporting.periods import daily_period
-from smart_farm.reporting.results import DailyMilkProduction, LatestCowWeight
+from smart_farm.reporting.periods import daily_period, rolling_30_day_period
+from smart_farm.reporting.results import (
+    DailyMilkProduction,
+    LatestCowWeight,
+    RollingAverageWeight,
+)
 
 
 class ReportingRepository:
@@ -117,4 +121,69 @@ class ReportingRepository:
                 latest_weight_at=measured_at,
             )
             for cow_id, weight, measured_at in self.session.execute(statement)
+        ]
+
+    def get_rolling_average_weight(
+        self,
+        report_date: date,
+    ) -> list[RollingAverageWeight]:
+        """Aggregate valid weight measurements over 30 calendar days."""
+        period = rolling_30_day_period(report_date)
+
+        measurement_date = cast(
+            func.timezone("UTC", Measurement.measured_at),
+            Date,
+        )
+
+        weight_aggregation = (
+            select(
+                Measurement.cow_id.label("cow_id"),
+                func.avg(Measurement.value).label("average_weight_30d_kg"),
+                func.count(Measurement.id).label("weight_measurement_count_30d"),
+                func.count(measurement_date.distinct()).label(
+                    "weight_measurement_days_30d"
+                ),
+            )
+            .select_from(Measurement)
+            .join(Sensor, Sensor.id == Measurement.sensor_id)
+            .where(
+                Sensor.unit == "kg",
+                Measurement.value > 0,
+                Measurement.measured_at >= period.start,
+                Measurement.measured_at < period.end,
+            )
+            .group_by(Measurement.cow_id)
+            .subquery("weight_aggregation")
+        )
+
+        statement = (
+            select(
+                Cow.id,
+                weight_aggregation.c.average_weight_30d_kg,
+                func.coalesce(
+                    weight_aggregation.c.weight_measurement_count_30d,
+                    0,
+                ),
+                func.coalesce(
+                    weight_aggregation.c.weight_measurement_days_30d,
+                    0,
+                ),
+            )
+            .select_from(Cow)
+            .outerjoin(
+                weight_aggregation,
+                weight_aggregation.c.cow_id == Cow.id,
+            )
+            .where(Cow.birthdate <= report_date)
+            .order_by(Cow.id)
+        )
+
+        return [
+            RollingAverageWeight(
+                cow_id=cow_id,
+                average_weight_30d_kg=average,
+                weight_measurement_count_30d=count,
+                weight_measurement_days_30d=days,
+            )
+            for cow_id, average, count, days in self.session.execute(statement)
         ]

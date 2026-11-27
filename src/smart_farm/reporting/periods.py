@@ -20,3 +20,13 @@ def daily_period(report_date: date) -> ReportingPeriod:
         start=start,
         end=start + timedelta(days=1),
     )
+
+
+def rolling_30_day_period(report_date: date) -> ReportingPeriod:
+    """Return a 30-day UTC interval including the reporting date."""
+    period = daily_period(report_date)
+
+    return ReportingPeriod(
+        start=period.start - timedelta(days=29),
+        end=period.end,
+    )

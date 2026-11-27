@@ -4,7 +4,7 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
-from smart_farm.reporting.periods import daily_period
+from smart_farm.reporting.periods import daily_period, rolling_30_day_period
 
 
 def test_daily_period() -> None:
@@ -50,3 +50,49 @@ def test_daily_period_is_not_affected_by_dst(
     assert period.start.tzinfo is UTC
     assert period.end.tzinfo is UTC
     assert period.end - period.start == timedelta(hours=24)
+
+
+@pytest.mark.parametrize(
+    ("report_date", "expected_start", "expected_end"),
+    [
+        (
+            date(2024, 7, 10),
+            date(2024, 6, 11),
+            date(2024, 7, 11),
+        ),
+        (
+            date(2024, 1, 10),
+            date(2023, 12, 12),
+            date(2024, 1, 11),
+        ),
+        (
+            date(2024, 3, 1),
+            date(2024, 2, 1),
+            date(2024, 3, 2),
+        ),
+        (
+            date(2023, 3, 1),
+            date(2023, 1, 31),
+            date(2023, 3, 2),
+        ),
+        (
+            date(2024, 4, 10),
+            date(2024, 3, 12),
+            date(2024, 4, 11),
+        ),
+    ],
+)
+def test_rolling_30_day_period(
+    report_date: date,
+    expected_start: date,
+    expected_end: date,
+) -> None:
+    period = rolling_30_day_period(report_date)
+
+    assert period.start.date() == expected_start
+    assert period.end.date() == expected_end
+    assert period.start.tzinfo is UTC
+    assert period.end.tzinfo is UTC
+    assert period.start.hour == 0
+    assert period.end.hour == 0
+    assert period.end - period.start == timedelta(days=30)

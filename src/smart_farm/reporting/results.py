@@ -22,3 +22,13 @@ class LatestCowWeight:
     cow_id: UUID
     latest_weight_kg: float | None
     latest_weight_at: datetime | None
+
+
+@dataclass(frozen=True, slots=True)
+class RollingAverageWeight:
+    """Represent rolling 30-day weight statistics for a cow."""
+
+    cow_id: UUID
+    average_weight_30d_kg: float | None
+    weight_measurement_count_30d: int
+    weight_measurement_days_30d: int
