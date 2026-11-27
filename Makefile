@@ -68,3 +68,11 @@ simulator-coverage:
 simulator-integration:
 	docker compose up -d --wait --wait-timeout 120
 	cd simulator && uv run --locked pytest integration_tests/ --no-cov -v
+
+.PHONY: report report-help
+
+report:
+	bash scripts/generate_daily_report.sh $(DATE)
+
+report-help:
+	docker compose run --rm --no-deps -T api smart-farm-report --help

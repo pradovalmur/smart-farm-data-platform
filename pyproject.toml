@@ -28,6 +28,9 @@ migrations = [
 ]
 
 
+[project.scripts]
+smart-farm-report = "smart_farm.reporting.cli:main"
+
 [build-system]
 requires = ["uv_build>=0.9.27,<0.10.0"]
 build-backend = "uv_build"
