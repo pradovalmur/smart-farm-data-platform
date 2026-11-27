@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from smart_farm.reporting.results import (
     DailyMilkProduction,
+    EligibleCow,
     LatestCowWeight,
     MilkHistoricalBaseline,
     RollingAverageWeight,
@@ -557,5 +558,58 @@ def test_milk_historical_baseline_query(
     assert datetime(2024, 7, 3, tzinfo=UTC) in parameters.values()
 
     assert datetime(2024, 7, 10, tzinfo=UTC) in parameters.values()
+
+    session.execute.assert_called_once()
+
+
+def test_get_eligible_cows(session: MagicMock) -> None:
+    cow_one = uuid4()
+    cow_two = uuid4()
+
+    session.execute.return_value = [
+        (cow_one, "Anne #4"),
+        (cow_two, "Joanne #6"),
+    ]
+
+    result = ReportingRepository(session).get_eligible_cows(date(2024, 7, 10))
+
+    assert result == [
+        EligibleCow(cow_one, "Anne #4"),
+        EligibleCow(cow_two, "Joanne #6"),
+    ]
+
+    session.execute.assert_called_once()
+    session.commit.assert_not_called()
+
+
+def test_get_eligible_cows_empty(session: MagicMock) -> None:
+    session.execute.return_value = []
+
+    result = ReportingRepository(session).get_eligible_cows(date(1900, 1, 1))
+
+    assert result == []
+
+
+def test_get_eligible_cows_query(session: MagicMock) -> None:
+    report_date = date(2024, 7, 10)
+
+    session.execute.return_value = []
+
+    ReportingRepository(session).get_eligible_cows(report_date)
+
+    statement = session.execute.call_args.args[0]
+    engine = create_engine("postgresql+psycopg://")
+
+    try:
+        compiled = statement.compile(dialect=engine.dialect)
+    finally:
+        engine.dispose()
+
+    sql = str(compiled)
+
+    assert "SELECT cows.id, cows.name" in sql
+    assert "cows.birthdate <=" in sql
+    assert "ORDER BY cows.id" in sql
+    assert report_date in compiled.params.values()
 
     session.execute.assert_called_once()

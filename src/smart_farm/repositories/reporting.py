@@ -13,6 +13,7 @@ from smart_farm.reporting.periods import (
 )
 from smart_farm.reporting.results import (
     DailyMilkProduction,
+    EligibleCow,
     LatestCowWeight,
     MilkHistoricalBaseline,
     RollingAverageWeight,
@@ -274,4 +275,23 @@ class ReportingRepository:
             for cow_id, milk_average, count_average, days in self.session.execute(
                 statement
             )
+        ]
+
+    def get_eligible_cows(
+        self,
+        report_date: date,
+    ) -> list[EligibleCow]:
+        """Retrieve cows eligible for the selected reporting date."""
+        statement = (
+            select(Cow.id, Cow.name)
+            .where(Cow.birthdate <= report_date)
+            .order_by(Cow.id)
+        )
+
+        return [
+            EligibleCow(
+                cow_id=cow_id,
+                cow_name=cow_name,
+            )
+            for cow_id, cow_name in self.session.execute(statement)
         ]
