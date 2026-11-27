@@ -179,3 +179,19 @@ Integration tests are also executed automatically
 by the GitHub Actions infrastructure integration job.
 
 See [Simulator Integration Tests](../docs/simulator-integration-tests.md).
+
+## Full Dataset Validation
+
+The simulator successfully processed the complete
+original dataset containing 563627 measurements.
+
+Results:
+
+- 551182 accepted measurements.
+- 12445 expected business rejections.
+- Zero operational failures.
+- Zero duplicate measurements.
+- Full-scale idempotency validated.
+- Measurement throughput above 540 records/s.
+
+See [Full Dataset Ingestion](../docs/full-dataset-ingestion.md).
