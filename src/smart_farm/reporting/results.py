@@ -42,3 +42,11 @@ class MilkHistoricalBaseline:
     average_milk_per_measurement_7d: float | None
     average_daily_measurement_count_7d: float | None
     milk_measurement_days_7d: int
+
+
+@dataclass(frozen=True, slots=True)
+class EligibleCow:
+    """Represent a cow eligible for historical reporting."""
+
+    cow_id: UUID
+    cow_name: str
