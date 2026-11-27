@@ -87,6 +87,8 @@ jobs:
 
           uv run --locked --all-extras pytest \
             --cov=smart_farm \
+            --cov-branch \
+            --cov-fail-under=100 \
             --cov-report=term-missing \
             --cov-report=xml:reports/coverage.xml \
             --junitxml=reports/pytest.xml
@@ -385,6 +387,14 @@ jobs:
       - name: Validate measurement API endpoints
         run: |
           docker compose exec -T api python - < scripts/validate_measurement_api.py
+
+      - name: Validate reporting database and snapshot consistency
+        run: |
+          docker compose exec -T api python - < scripts/validate_reporting_database.py
+
+      - name: Validate reporting interfaces
+        run: |
+          docker compose exec -T api python - < scripts/validate_reporting_interfaces.py
 
       - name: Validate persistence across container recreation
         run: |

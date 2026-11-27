@@ -76,3 +76,19 @@ report:
 
 report-help:
 	docker compose run --rm --no-deps -T api smart-farm-report --help
+
+.PHONY: reporting-integration reporting-benchmark
+
+reporting-integration:
+	docker compose up -d --build --wait --wait-timeout 120
+	docker compose exec -T api python - < scripts/validate_reporting_database.py
+	docker compose exec -T api python - < scripts/validate_reporting_interfaces.py
+
+REPORT_DATE ?= 2024-07-10
+REPORT_ITERATIONS ?= 30
+
+reporting-benchmark:
+	docker compose exec -T \
+		-e REPORT_DATE="$(REPORT_DATE)" \
+		-e REPORT_ITERATIONS="$(REPORT_ITERATIONS)" \
+		api python - < scripts/benchmark_reporting.py

@@ -1,5 +1,6 @@
 """Server-rendered reporting dashboard."""
 
+import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated
@@ -36,6 +37,12 @@ def dashboard(
     }
 
     try:
+        if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", report_date) is None:
+            raise HTTPException(
+                status_code=422,
+                detail="Report date must use YYYY-MM-DD format",
+            )
+
         report = get_daily_report(report_date)
     except HTTPException as error:
         return templates.TemplateResponse(
