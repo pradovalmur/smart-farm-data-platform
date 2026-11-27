@@ -16,7 +16,7 @@ multi-target container build strategy focused on:
 
 ## Container Architecture
 
-A single Dockerfile provides three independent build targets:
+A single Dockerfile provides two application deployment targets:
 
 | Target | Responsibility |
 |---|---|
@@ -133,9 +133,8 @@ Observed process security attributes:
 PostgreSQL connectivity and API health were successfully
 validated after applying these restrictions.
 
-Equivalent runtime restrictions should be applied to the
-migration service
-into Docker Compose.
+Equivalent runtime restrictions are configured for the
+migration service in Docker Compose.
 
 ## Vulnerability Management
 
@@ -171,7 +170,7 @@ Example:
 
 Generated SBOM files are not committed to the repository.
 
-The CI pipeline should publish SBOMs and vulnerability
+The CI pipeline publishes SBOMs and vulnerability
 reports as build artifacts.
 
 ## Running the Default Configuration
@@ -188,8 +187,6 @@ reports as build artifacts.
 
 ## Future Improvements
 
-- Automated container vulnerability scanning in CI
-- Automated SBOM generation and artifact publication
 - Base image digest pinning and automated updates
 - Container image signing and provenance verification
 - Vulnerability remediation and exception policies
@@ -206,3 +203,7 @@ The sensor simulator runs as an independent Python application.
 It is no longer built or deployed as a Docker container.
 
 See [Simulator Architecture](simulator-architecture.md).
+
+## Final Security Review
+
+See [Final Security Review](final-security-review.md) for updated scans, alternative PostgreSQL image evaluation and residual risk assessment.
