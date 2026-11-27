@@ -4,7 +4,11 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
-from smart_farm.reporting.periods import daily_period, rolling_30_day_period
+from smart_farm.reporting.periods import (
+    daily_period,
+    previous_7_day_period,
+    rolling_30_day_period,
+)
 
 
 def test_daily_period() -> None:
@@ -96,3 +100,27 @@ def test_rolling_30_day_period(
     assert period.start.hour == 0
     assert period.end.hour == 0
     assert period.end - period.start == timedelta(days=30)
+
+
+@pytest.mark.parametrize(
+    ("report_date", "expected_start"),
+    [
+        (date(2024, 7, 10), date(2024, 7, 3)),
+        (date(2024, 1, 3), date(2023, 12, 27)),
+        (date(2024, 3, 1), date(2024, 2, 23)),
+        (date(2023, 3, 1), date(2023, 2, 22)),
+    ],
+)
+def test_previous_7_day_period(
+    report_date: date,
+    expected_start: date,
+) -> None:
+    period = previous_7_day_period(report_date)
+
+    assert period.start.date() == expected_start
+    assert period.end.date() == report_date
+    assert period.start.tzinfo is UTC
+    assert period.end.tzinfo is UTC
+    assert period.start.hour == 0
+    assert period.end.hour == 0
+    assert period.end - period.start == timedelta(days=7)

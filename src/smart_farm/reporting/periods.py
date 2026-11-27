@@ -30,3 +30,13 @@ def rolling_30_day_period(report_date: date) -> ReportingPeriod:
         start=period.start - timedelta(days=29),
         end=period.end,
     )
+
+
+def previous_7_day_period(report_date: date) -> ReportingPeriod:
+    """Return the seven UTC calendar days before the reporting date."""
+    period = daily_period(report_date)
+
+    return ReportingPeriod(
+        start=period.start - timedelta(days=7),
+        end=period.start,
+    )

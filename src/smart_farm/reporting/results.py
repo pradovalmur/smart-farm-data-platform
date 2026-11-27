@@ -32,3 +32,13 @@ class RollingAverageWeight:
     average_weight_30d_kg: float | None
     weight_measurement_count_30d: int
     weight_measurement_days_30d: int
+
+
+@dataclass(frozen=True, slots=True)
+class MilkHistoricalBaseline:
+    """Represent historical daily milk statistics."""
+
+    cow_id: UUID
+    average_milk_per_measurement_7d: float | None
+    average_daily_measurement_count_7d: float | None
+    milk_measurement_days_7d: int
