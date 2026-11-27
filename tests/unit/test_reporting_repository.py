@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
-from smart_farm.reporting.results import DailyMilkProduction
+from smart_farm.reporting.results import DailyMilkProduction, LatestCowWeight
 from smart_farm.repositories.reporting import ReportingRepository
 
 
@@ -157,6 +157,143 @@ def test_daily_milk_production_query(
     assert 0 in parameters.values()
 
     assert datetime(2024, 7, 10, tzinfo=UTC) in parameters.values()
+
+    assert datetime(2024, 7, 11, tzinfo=UTC) in parameters.values()
+
+    session.execute.assert_called_once()
+
+
+def test_latest_cow_weight(session: MagicMock) -> None:
+    cow_id = uuid4()
+    measured_at = datetime(2024, 7, 10, 18, tzinfo=UTC)
+
+    session.execute.return_value = [
+        (cow_id, 550.5, measured_at),
+    ]
+
+    result = ReportingRepository(session).get_latest_cow_weight(date(2024, 7, 10))
+
+    assert result == [
+        LatestCowWeight(
+            cow_id=cow_id,
+            latest_weight_kg=550.5,
+            latest_weight_at=measured_at,
+        )
+    ]
+
+    session.execute.assert_called_once()
+    session.commit.assert_not_called()
+    session.rollback.assert_not_called()
+
+
+def test_latest_cow_weight_missing_data(
+    session: MagicMock,
+) -> None:
+    cow_id = uuid4()
+
+    session.execute.return_value = [
+        (cow_id, None, None),
+    ]
+
+    result = ReportingRepository(session).get_latest_cow_weight(date(2024, 7, 10))
+
+    assert result == [
+        LatestCowWeight(
+            cow_id=cow_id,
+            latest_weight_kg=None,
+            latest_weight_at=None,
+        )
+    ]
+
+
+def test_latest_cow_weight_historical_measurement(
+    session: MagicMock,
+) -> None:
+    cow_id = uuid4()
+    measured_at = datetime(2024, 7, 5, 10, tzinfo=UTC)
+
+    session.execute.return_value = [
+        (cow_id, 549.2, measured_at),
+    ]
+
+    result = ReportingRepository(session).get_latest_cow_weight(date(2024, 7, 10))
+
+    assert result[0].latest_weight_kg == 549.2
+    assert result[0].latest_weight_at == measured_at
+
+
+def test_latest_cow_weight_multiple_cows(
+    session: MagicMock,
+) -> None:
+    cow_one = uuid4()
+    cow_two = uuid4()
+    cow_three = uuid4()
+
+    measured_at = datetime(2024, 7, 10, 10, tzinfo=UTC)
+
+    session.execute.return_value = [
+        (cow_one, 550.0, measured_at),
+        (cow_two, 545.0, measured_at),
+        (cow_three, None, None),
+    ]
+
+    result = ReportingRepository(session).get_latest_cow_weight(date(2024, 7, 10))
+
+    assert len(result) == 3
+    assert result[0].latest_weight_kg == 550.0
+    assert result[1].latest_weight_kg == 545.0
+    assert result[2].latest_weight_kg is None
+
+    session.execute.assert_called_once()
+
+
+def test_latest_cow_weight_no_eligible_cows(
+    session: MagicMock,
+) -> None:
+    session.execute.return_value = []
+
+    result = ReportingRepository(session).get_latest_cow_weight(date(1900, 1, 1))
+
+    assert result == []
+
+
+def test_latest_cow_weight_query(
+    session: MagicMock,
+) -> None:
+    report_date = date(2024, 7, 10)
+
+    session.execute.return_value = []
+
+    ReportingRepository(session).get_latest_cow_weight(report_date)
+
+    statement = session.execute.call_args.args[0]
+
+    engine = create_engine("postgresql+psycopg://")
+
+    try:
+        compiled = statement.compile(dialect=engine.dialect)
+    finally:
+        engine.dispose()
+
+    sql = str(compiled)
+    parameters = compiled.params
+
+    assert "LEFT OUTER JOIN LATERAL" in sql
+    assert "JOIN sensors" in sql
+    assert "measurements.cow_id = cows.id" in sql
+    assert "sensors.unit =" in sql
+    assert "measurements.value >" in sql
+    assert "measurements.measured_at <" in sql
+    assert "measurements.measured_at DESC" in sql
+    assert "measurements.id DESC" in sql
+    assert "LIMIT" in sql
+    assert "cows.birthdate <=" in sql
+    assert "ORDER BY cows.id" in sql
+
+    assert "kg" in parameters.values()
+    assert report_date in parameters.values()
+    assert 0 in parameters.values()
+    assert 1 in parameters.values()
 
     assert datetime(2024, 7, 11, tzinfo=UTC) in parameters.values()
 
