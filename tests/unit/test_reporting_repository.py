@@ -1,0 +1,163 @@
+"""Unit tests for analytical reporting repositories."""
+
+from datetime import UTC, date, datetime
+from unittest.mock import MagicMock
+from uuid import uuid4
+
+import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+
+from smart_farm.reporting.results import DailyMilkProduction
+from smart_farm.repositories.reporting import ReportingRepository
+
+
+@pytest.fixture
+def session() -> MagicMock:
+    return MagicMock(spec=Session)
+
+
+def test_daily_milk_production(session: MagicMock) -> None:
+    cow_id = uuid4()
+
+    session.execute.return_value = [
+        (cow_id, 19.0, 4, 4.75),
+    ]
+
+    repository = ReportingRepository(session)
+
+    result = repository.get_daily_milk_production(date(2024, 7, 10))
+
+    assert result == [
+        DailyMilkProduction(
+            cow_id=cow_id,
+            daily_milk_liters=19.0,
+            milk_measurement_count=4,
+            average_milk_per_measurement=4.75,
+        )
+    ]
+
+    session.execute.assert_called_once()
+    session.commit.assert_not_called()
+    session.rollback.assert_not_called()
+
+
+def test_daily_milk_production_zero(
+    session: MagicMock,
+) -> None:
+    cow_id = uuid4()
+
+    session.execute.return_value = [
+        (cow_id, 0.0, 1, 0.0),
+    ]
+
+    result = ReportingRepository(session).get_daily_milk_production(date(2024, 7, 10))
+
+    assert result == [
+        DailyMilkProduction(
+            cow_id=cow_id,
+            daily_milk_liters=0.0,
+            milk_measurement_count=1,
+            average_milk_per_measurement=0.0,
+        )
+    ]
+
+
+def test_daily_milk_production_missing_data(
+    session: MagicMock,
+) -> None:
+    cow_id = uuid4()
+
+    session.execute.return_value = [
+        (cow_id, None, 0, None),
+    ]
+
+    result = ReportingRepository(session).get_daily_milk_production(date(2024, 7, 10))
+
+    assert result == [
+        DailyMilkProduction(
+            cow_id=cow_id,
+            daily_milk_liters=None,
+            milk_measurement_count=0,
+            average_milk_per_measurement=None,
+        )
+    ]
+
+
+def test_daily_milk_production_multiple_cows(
+    session: MagicMock,
+) -> None:
+    cow_one = uuid4()
+    cow_two = uuid4()
+    cow_three = uuid4()
+
+    session.execute.return_value = [
+        (cow_one, 19.0, 4, 4.75),
+        (cow_two, 0.0, 1, 0.0),
+        (cow_three, None, 0, None),
+    ]
+
+    result = ReportingRepository(session).get_daily_milk_production(date(2024, 7, 10))
+
+    assert len(result) == 3
+
+    assert result[0].daily_milk_liters == 19.0
+    assert result[1].daily_milk_liters == 0.0
+    assert result[2].daily_milk_liters is None
+
+    session.execute.assert_called_once()
+
+
+def test_daily_milk_production_no_eligible_cows(
+    session: MagicMock,
+) -> None:
+    session.execute.return_value = []
+
+    result = ReportingRepository(session).get_daily_milk_production(date(2020, 1, 1))
+
+    assert result == []
+
+
+def test_daily_milk_production_query(
+    session: MagicMock,
+) -> None:
+    report_date = date(2024, 7, 10)
+
+    session.execute.return_value = []
+
+    ReportingRepository(session).get_daily_milk_production(report_date)
+
+    statement = session.execute.call_args.args[0]
+
+    engine = create_engine("postgresql+psycopg://")
+
+    try:
+        compiled = statement.compile(dialect=engine.dialect)
+    finally:
+        engine.dispose()
+
+    sql = str(compiled)
+    parameters = compiled.params
+
+    assert "sum(measurements.value)" in sql
+    assert "count(measurements.id)" in sql
+    assert "avg(measurements.value)" in sql
+    assert "JOIN sensors" in sql
+    assert "sensors.unit =" in sql
+    assert "measurements.measured_at >=" in sql
+    assert "measurements.measured_at <" in sql
+    assert "GROUP BY measurements.cow_id" in sql
+    assert "LEFT OUTER JOIN" in sql
+    assert "coalesce(" in sql
+    assert "cows.birthdate <=" in sql
+    assert "ORDER BY cows.id" in sql
+
+    assert "L" in parameters.values()
+    assert report_date in parameters.values()
+    assert 0 in parameters.values()
+
+    assert datetime(2024, 7, 10, tzinfo=UTC) in parameters.values()
+
+    assert datetime(2024, 7, 11, tzinfo=UTC) in parameters.values()
+
+    session.execute.assert_called_once()
