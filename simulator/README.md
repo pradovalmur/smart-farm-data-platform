@@ -41,11 +41,8 @@ Default dataset directory:
 
 ## Implementation Status
 
-The standalone project and configuration are prepared.
-
-Parquet reading, HTTP ingestion, concurrency management,
-retry policies and ingestion reporting will be implemented
-during the subsequent ingestion sprint.
+The simulator is fully implemented and validated with
+the complete historical dataset.
 
 ## Parquet Dataset Reader
 

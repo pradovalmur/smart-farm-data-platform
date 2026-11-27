@@ -82,13 +82,10 @@ Dependabot independently monitors simulator dependencies.
 
 ## Implementation Status
 
-The standalone simulator foundation is complete.
-
 Dataset processing, HTTP ingestion, bounded concurrency,
-retry policies and ingestion metrics will be implemented
-during the next sprint.
+retry policies and ingestion metrics are implemented.
 
-## Validation Results
+## Initial Foundation Validation Results
 
 - Smart Farm: 190 passing unit tests.
 - Simulator: 6 passing unit tests.

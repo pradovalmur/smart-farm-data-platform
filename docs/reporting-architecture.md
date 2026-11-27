@@ -319,14 +319,13 @@ Missing values must not be imputed automatically.
 
 ## Reporting API
 
-Planned endpoint:
+Implemented endpoint:
 
     GET /reports/daily?date=2024-07-10
 
 The response includes:
 
 - Reference date.
-- Reporting timezone.
 - Farm-level summary.
 - Individual cow metrics.
 - Health indicators.
@@ -408,7 +407,7 @@ independent SQL queries using the full dataset.
 - Event-time reporting does not reconstruct the exact
   information available at a historical ingestion time.
 
-## Implementation Roadmap
+## Completed Implementation Roadmap
 
 | Issue | Component |
 |---|---|
